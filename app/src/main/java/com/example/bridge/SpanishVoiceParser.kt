@@ -66,6 +66,7 @@ object SpanishVoiceParser {
             containsAny(normalized, "siguiente", "adelanta", "proxima", "next") -> TvAction.MEDIA_NEXT
             containsAny(normalized, "anterior", "atras", "previa", "previous") -> TvAction.MEDIA_PREVIOUS
             containsAny(normalized, "pausa", "pausar", "reproduce", "reproducir", "reanuda", "play", "pause") -> TvAction.MEDIA_PLAY_PAUSE
+            containsAny(normalized, "inicio", "pantalla principal", "menu principal", "home") -> TvAction.GO_HOME
             else -> null
         } ?: return null
 

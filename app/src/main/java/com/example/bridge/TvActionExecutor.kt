@@ -64,6 +64,7 @@ class TvActionExecutor(private val context: Context) {
             TvAction.MEDIA_PLAY_PAUSE -> dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, "Play / Pausa enviado")
             TvAction.MEDIA_NEXT -> dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT, "Siguiente elemento enviado")
             TvAction.MEDIA_PREVIOUS -> dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS, "Elemento anterior enviado")
+            TvAction.GO_HOME -> goToHomeScreen()
         }
     }
 
@@ -145,6 +146,18 @@ class TvActionExecutor(private val context: Context) {
             intent = intent,
             action = TvAction.OPEN_SETTINGS,
             successMessage = "Ajustes del televisor abiertos"
+        )
+    }
+
+    private fun goToHomeScreen(): CommandExecutionResult {
+        val intent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_HOME)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return startActivitySafely(
+            intent = intent,
+            action = TvAction.GO_HOME,
+            successMessage = "Pantalla principal del TV abierta"
         )
     }
 

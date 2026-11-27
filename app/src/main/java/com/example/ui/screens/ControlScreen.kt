@@ -35,12 +35,15 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -50,11 +53,13 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.VideogameAsset
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -105,10 +110,14 @@ import com.example.ui.theme.TclCoralContainer
 fun ControlScreen(
     uiState: BridgeUiState,
     cloudDevicesState: CloudStreamState<List<CloudTvDevice>>,
+    alexaConnection: AlexaConnectionInfo,
     cloudError: String?,
+    hasNotificationPermission: Boolean,
     isWideLayout: Boolean,
     onToggleCloudListener: (Boolean) -> Unit,
     onSelectDeviceRole: (DeviceRole) -> Unit,
+    onRequestOverlayPermission: () -> Unit,
+    onRequestNotificationPermission: () -> Unit,
     onRefreshNetwork: () -> Unit,
     onVoiceInputChanged: (String) -> Unit,
     onSendCloudPhrase: (String?) -> Unit,
@@ -118,6 +127,22 @@ fun ControlScreen(
 ) {
     val connectedDevices = (cloudDevicesState as? CloudStreamState.Success)?.data.orEmpty()
     val onlineTvCount = connectedDevices.count { it.online && it.parsedRole() == DeviceRole.TV_RECEIVER }
+
+    if (uiState.deviceRole == DeviceRole.REMOTE_CONTROLLER) {
+        RemoteControllerView(
+            uiState = uiState,
+            onlineTvCount = onlineTvCount,
+            alexaConnection = alexaConnection,
+            cloudError = cloudError,
+            onSelectDeviceRole = onSelectDeviceRole,
+            onVoiceInputChanged = onVoiceInputChanged,
+            onSendCloudPhrase = onSendCloudPhrase,
+            onTriggerAction = onTriggerAction,
+            onNavigateToAlexaSetup = onNavigateToAlexaSetup,
+            modifier = modifier
+        )
+        return
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -133,6 +158,24 @@ fun ControlScreen(
                 onRefreshNetwork = onRefreshNetwork,
                 onQuickTestYoutube = { onSendCloudPhrase("Abre YouTube") },
                 onNavigateToAlexaSetup = onNavigateToAlexaSetup
+            )
+        }
+
+        item {
+            AlexaConnectionStatusCard(
+                info = alexaConnection,
+                showSetupAction = true,
+                onOpenAlexaSetup = onNavigateToAlexaSetup
+            )
+        }
+
+        item {
+            BackgroundReadinessCard(
+                isServiceRunning = uiState.isBackgroundServiceRunning,
+                hasOverlayPermission = uiState.hasOverlayPermission,
+                hasNotificationPermission = hasNotificationPermission,
+                onRequestOverlayPermission = onRequestOverlayPermission,
+                onRequestNotificationPermission = onRequestNotificationPermission
             )
         }
 
@@ -186,6 +229,164 @@ fun ControlScreen(
 }
 
 @Composable
+private fun BackgroundReadinessCard(
+    isServiceRunning: Boolean,
+    hasOverlayPermission: Boolean,
+    hasNotificationPermission: Boolean,
+    onRequestOverlayPermission: () -> Unit,
+    onRequestNotificationPermission: () -> Unit
+) {
+    val allReady = isServiceRunning && hasOverlayPermission && hasNotificationPermission
+    val borderColor = if (allReady) SignalEmerald.copy(alpha = 0.45f) else AmberWarm.copy(alpha = 0.55f)
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("background_readiness_card"),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = if (allReady) {
+                SignalEmeraldContainer.copy(alpha = 0.35f)
+            } else {
+                AmberContainer.copy(alpha = 0.42f)
+            }
+        ),
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = if (allReady) Icons.Rounded.CheckCircle else Icons.Rounded.Layers,
+                    contentDescription = null,
+                    tint = if (allReady) SignalEmerald else AmberWarm,
+                    modifier = Modifier.size(22.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (allReady) {
+                            "Segundo plano listo en tu Google TV"
+                        } else {
+                            "Activa permisos para seguir escuchando al cambiar de app"
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = if (allReady) {
+                            "El servicio seguirá ejecutando comandos de Alexa aunque YouTube o Netflix estén abiertos."
+                        } else {
+                            "Android bloquea abrir otras apps desde segundo plano hasta activar \"Mostrar sobre otras apps\"."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Overlay permission row (required by Android 10+ BAL to launch apps from background)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = if (hasOverlayPermission) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                        contentDescription = null,
+                        tint = if (hasOverlayPermission) SignalEmerald else AmberWarm,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = if (hasOverlayPermission) {
+                            "Mostrar sobre otras apps: Activado"
+                        } else {
+                            "Mostrar sobre otras apps: Pendiente"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                if (!hasOverlayPermission) {
+                    FilledTonalButton(
+                        onClick = onRequestOverlayPermission,
+                        modifier = Modifier
+                            .height(40.dp)
+                            .testTag("grant_overlay_permission_button"),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = AmberWarm,
+                            contentColor = ObsidianBackground
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+                    ) {
+                        Text(
+                            text = "Activar",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+            }
+
+            // Notification permission row (Android 13+)
+            if (!hasNotificationPermission) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.NotificationsActive,
+                            contentDescription = null,
+                            tint = AlexaCyan,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Notificación de servicio activo",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    FilledTonalButton(
+                        onClick = onRequestNotificationPermission,
+                        modifier = Modifier
+                            .height(40.dp)
+                            .testTag("grant_notification_permission_button"),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = AlexaCyan,
+                            contentColor = ObsidianBackground
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+                    ) {
+                        Text(
+                            text = "Permitir",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun HeroCloudBridgeCard(
     uiState: BridgeUiState,
     onlineTvCount: Int,
@@ -211,6 +412,7 @@ private fun HeroCloudBridgeCard(
     }
     val statusLabel = when {
         cloudError != null -> "Error de conexión"
+        uiState.isBackgroundServiceRunning -> "Activo en segundo plano"
         uiState.cloudListenerEnabled -> "Puente en la nube activo"
         else -> "Puente en pausa"
     }
@@ -314,9 +516,9 @@ private fun HeroCloudBridgeCard(
                     )
                     Text(
                         text = if (onlineTvCount > 0) {
-                            "Sincronizado en tiempo real con Firebase Firestore • $onlineTvCount TV receptora en línea"
+                            "Servicio persistente en tiempo real • $onlineTvCount TV receptora en línea"
                         } else {
-                            "Sincronizado en tiempo real con Firebase Firestore sin abrir puertos en tu router."
+                            "Servicio persistente conectado a Firebase Firestore sin abrir puertos."
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -708,51 +910,68 @@ private fun MediaControlsDeck(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                MediaControlTile(
-                    icon = Icons.AutoMirrored.Rounded.VolumeDown,
-                    label = "Vol -",
-                    tag = "action_volume_down",
-                    onClick = { onTriggerAction(TvAction.VOLUME_DOWN) }
-                )
-                MediaControlTile(
-                    icon = Icons.AutoMirrored.Rounded.VolumeOff,
-                    label = "Mute",
-                    tag = "action_volume_mute",
-                    onClick = { onTriggerAction(TvAction.VOLUME_MUTE) }
-                )
-                MediaControlTile(
-                    icon = Icons.AutoMirrored.Rounded.VolumeUp,
-                    label = "Vol +",
-                    tag = "action_volume_up",
-                    accent = AlexaCyan,
-                    onClick = { onTriggerAction(TvAction.VOLUME_UP) }
-                )
-                MediaControlTile(
-                    icon = Icons.Rounded.SkipPrevious,
-                    label = "Ant.",
-                    tag = "action_media_prev",
-                    onClick = { onTriggerAction(TvAction.MEDIA_PREVIOUS) }
-                )
-                MediaControlTile(
-                    icon = Icons.Rounded.PlayArrow,
-                    label = "Play",
-                    tag = "action_media_play_pause",
-                    accent = TclCoral,
-                    onClick = { onTriggerAction(TvAction.MEDIA_PLAY_PAUSE) }
-                )
-                MediaControlTile(
-                    icon = Icons.Rounded.SkipNext,
-                    label = "Sig.",
-                    tag = "action_media_next",
-                    onClick = { onTriggerAction(TvAction.MEDIA_NEXT) }
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    MediaControlTile(
+                        icon = Icons.AutoMirrored.Rounded.VolumeDown,
+                        label = "Vol -",
+                        tag = "action_volume_down",
+                        onClick = { onTriggerAction(TvAction.VOLUME_DOWN) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    MediaControlTile(
+                        icon = Icons.AutoMirrored.Rounded.VolumeOff,
+                        label = "Silenciar",
+                        tag = "action_volume_mute",
+                        accent = AmberWarm,
+                        onClick = { onTriggerAction(TvAction.VOLUME_MUTE) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    MediaControlTile(
+                        icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                        label = "Vol +",
+                        tag = "action_volume_up",
+                        accent = AlexaCyan,
+                        onClick = { onTriggerAction(TvAction.VOLUME_UP) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    MediaControlTile(
+                        icon = Icons.Rounded.SkipPrevious,
+                        label = "Anterior",
+                        tag = "action_media_prev",
+                        onClick = { onTriggerAction(TvAction.MEDIA_PREVIOUS) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    MediaControlTile(
+                        icon = Icons.Rounded.PlayArrow,
+                        label = "Play / Pausa",
+                        tag = "action_media_play_pause",
+                        accent = TclCoral,
+                        onClick = { onTriggerAction(TvAction.MEDIA_PLAY_PAUSE) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    MediaControlTile(
+                        icon = Icons.Rounded.SkipNext,
+                        label = "Siguiente",
+                        tag = "action_media_next",
+                        onClick = { onTriggerAction(TvAction.MEDIA_NEXT) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
@@ -764,24 +983,26 @@ private fun MediaControlTile(
     label: String,
     tag: String,
     accent: Color = MaterialTheme.colorScheme.onSurface,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
+    Surface(
+        color = ObsidianBackground.copy(alpha = 0.65f),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier
+            .height(60.dp)
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .minimumInteractiveComponentSize()
-            .padding(horizontal = 6.dp, vertical = 6.dp)
             .testTag(tag)
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center
+                .fillMaxSize()
+                .padding(horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Icon(
                 imageVector = icon,
@@ -789,12 +1010,15 @@ private fun MediaControlTile(
                 tint = accent,
                 modifier = Modifier.size(22.dp)
             )
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 

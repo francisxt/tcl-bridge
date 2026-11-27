@@ -130,6 +130,13 @@ enum class TvAction(
         subtitle = "Regresa al elemento anterior",
         samplePhrase = "Video anterior",
         isAppLaunch = false
+    ),
+    GO_HOME(
+        code = "go_home",
+        displayName = "Inicio TV",
+        subtitle = "Vuelve a la pantalla principal",
+        samplePhrase = "Ve al inicio",
+        isAppLaunch = false
     );
 
     companion object {

@@ -77,6 +77,7 @@ import com.example.ui.theme.TclCoral
 @Composable
 fun AlexaSetupScreen(
     uiState: BridgeUiState,
+    alexaConnection: AlexaConnectionInfo,
     onToggleLocalServer: () -> Unit,
     onRegenerateToken: () -> Unit,
     onSavePort: (String) -> Unit,
@@ -146,6 +147,13 @@ await db.collection("users")
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+
+        item {
+            AlexaConnectionStatusCard(
+                info = alexaConnection,
+                showSetupAction = false
+            )
         }
 
         item {

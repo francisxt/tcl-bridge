@@ -1,13 +1,21 @@
 package com.example
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -56,8 +64,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -73,6 +84,7 @@ import com.example.ui.screens.AlexaSetupScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.ControlScreen
 import com.example.ui.screens.HistoryScreen
+import com.example.ui.screens.computeAlexaConnectionInfo
 import com.example.ui.theme.AlexaCyan
 import com.example.ui.theme.AlexaCyanContainer
 import com.example.ui.theme.MidnightSurface
@@ -140,6 +152,39 @@ private fun AppNavigation() {
     }
 }
 
+private fun hasPostNotificationsPermission(context: Context): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+    } else {
+        true
+    }
+}
+
+private fun openOverlayPermissionSettings(context: Context) {
+    val packageUri = Uri.parse("package:${context.packageName}")
+    val overlayIntent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    try {
+        context.startActivity(overlayIntent)
+    } catch (_: Exception) {
+        // Fallback for Google TV devices that route special app access through App Details
+        val fallbackIntent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            context.startActivity(fallbackIntent)
+        } catch (_: Exception) {
+            context.startActivity(
+                Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+    }
+}
+
 @Composable
 private fun AuthenticatedBridgeApp(user: FirebaseUser) {
     val context = LocalContext.current
@@ -162,6 +207,7 @@ private fun AuthenticatedBridgeApp(user: FirebaseUser) {
                 ).joinToString(" ").ifBlank { "TCL Google TV" }
 
                 BridgeViewModel(
+                    appContext = app.applicationContext,
                     cloudRepository = CloudBridgeRepository(db = db),
                     settingsRepository = BridgeSettingsRepository(app.applicationContext),
                     actionExecutor = TvActionExecutor(app.applicationContext),
@@ -179,6 +225,21 @@ private fun AuthenticatedBridgeApp(user: FirebaseUser) {
     val cloudCommandsState by viewModel.cloudCommandsState.collectAsStateWithLifecycle()
     val cloudDevicesState by viewModel.cloudDevicesState.collectAsStateWithLifecycle()
 
+    var hasNotifPermission by remember { mutableStateOf(hasPostNotificationsPermission(context)) }
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasNotifPermission = granted || hasPostNotificationsPermission(context)
+        if (granted) {
+            viewModel.notifyMessage("Permiso de notificaciones concedido")
+        }
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        hasNotifPermission = hasPostNotificationsPermission(context)
+        viewModel.refreshPermissionsAndNetwork()
+    }
+
     var selectedTab by rememberSaveable { mutableStateOf(BridgeTab.CONTROL) }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -187,6 +248,19 @@ private fun AuthenticatedBridgeApp(user: FirebaseUser) {
         cloudCount + uiState.localLogs.size
     }
     val cloudError = (cloudCommandsState as? CloudStreamState.Error)?.message
+    val alexaConnection = remember(
+        cloudCommandsState,
+        uiState.localLogs,
+        uiState.cloudListenerEnabled,
+        cloudError
+    ) {
+        computeAlexaConnectionInfo(
+            cloudCommandsState = cloudCommandsState,
+            localLogs = uiState.localLogs,
+            cloudListenerEnabled = uiState.cloudListenerEnabled,
+            cloudError = cloudError
+        )
+    }
 
     LaunchedEffect(uiState.snackbarMessage) {
         val message = uiState.snackbarMessage
@@ -305,10 +379,18 @@ private fun AuthenticatedBridgeApp(user: FirebaseUser) {
                         BridgeTab.CONTROL -> ControlScreen(
                             uiState = uiState,
                             cloudDevicesState = cloudDevicesState,
+                            alexaConnection = alexaConnection,
                             cloudError = cloudError,
+                            hasNotificationPermission = hasNotifPermission,
                             isWideLayout = isWideLayout,
                             onToggleCloudListener = viewModel::toggleCloudListener,
                             onSelectDeviceRole = viewModel::setDeviceRole,
+                            onRequestOverlayPermission = { openOverlayPermissionSettings(context) },
+                            onRequestNotificationPermission = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
                             onRefreshNetwork = viewModel::refreshNetworkAndApps,
                             onVoiceInputChanged = viewModel::updateVoiceInput,
                             onSendCloudPhrase = { phrase -> viewModel.sendCloudCommand(customPhrase = phrase) },
@@ -319,6 +401,7 @@ private fun AuthenticatedBridgeApp(user: FirebaseUser) {
 
                         BridgeTab.ALEXA_SETUP -> AlexaSetupScreen(
                             uiState = uiState,
+                            alexaConnection = alexaConnection,
                             onToggleLocalServer = viewModel::toggleLocalServer,
                             onRegenerateToken = viewModel::regenerateToken,
                             onSavePort = viewModel::savePort,
