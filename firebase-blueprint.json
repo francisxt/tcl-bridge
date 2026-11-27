@@ -1,0 +1,101 @@
+{
+  "entities": {
+    "TvCommand": {
+      "title": "TvCommand",
+      "description": "Cloud command queued for execution on a user's TCL Google TV via Alexa or remote controller.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner Firebase UID"
+        },
+        "phrase": {
+          "type": "string",
+          "description": "Natural Spanish or English voice command phrase (1..200 chars)"
+        },
+        "actionCode": {
+          "type": "string",
+          "description": "Optional explicit allowlisted TV action code (1..40 chars)"
+        },
+        "query": {
+          "type": "string",
+          "description": "Optional sanitized search query for YouTube (<=120 chars)"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["alexa_cloud", "remote_app", "voice_simulator", "local_http"],
+          "description": "Origin of the command"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "EXECUTED", "NOT_INSTALLED", "FAILED"],
+          "description": "Execution lifecycle state; starts as PENDING and transitions once to a terminal state"
+        },
+        "resultMessage": {
+          "type": "string",
+          "description": "Optional execution feedback written by the TV receiver (<=300 chars)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "phrase", "source", "status", "createdAt", "updatedAt"]
+    },
+    "TvDevice": {
+      "title": "TvDevice",
+      "description": "Registered TCL Google TV receiver or companion remote controller linked to a user's cloud bridge.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner Firebase UID"
+        },
+        "deviceName": {
+          "type": "string",
+          "description": "Human-readable device label (1..80 chars)"
+        },
+        "deviceRole": {
+          "type": "string",
+          "enum": ["TV_RECEIVER", "REMOTE_CONTROLLER"],
+          "description": "Whether this device executes incoming commands or sends them"
+        },
+        "online": {
+          "type": "boolean",
+          "description": "Whether the device cloud listener is currently active"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "deviceName", "deviceRole", "online", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/tv_commands/{commandId}": {
+      "schema": {
+        "$ref": "#/entities/TvCommand"
+      },
+      "description": "Per-user real-time queue of Alexa and remote commands executed by the TCL Google TV"
+    },
+    "/users/{userId}/tv_devices/{deviceId}": {
+      "schema": {
+        "$ref": "#/entities/TvDevice"
+      },
+      "description": "Per-user registry of connected TCL Google TV receivers and remote controllers"
+    }
+  }
+}

@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">TCL Voice Bridge</string>
+    <string name="nav_control">Control</string>
+    <string name="nav_alexa">Conectar Alexa</string>
+    <string name="nav_history">Historial</string>
+    <string name="server_status_active">Conector activo</string>
+    <string name="server_status_stopped">Conector detenido</string>
+    <string name="server_status_error">Error en conector</string>
+    <string name="btn_start_server">Iniciar</string>
+    <string name="btn_stop_server">Detener</string>
+    <string name="btn_test_youtube">Probar "Abre YouTube"</string>
+    <string name="voice_simulator_title">Simulador de voz Alexa</string>
+    <string name="voice_simulator_hint">Ej: "abre youtube" o "sube el volumen"</string>
+    <string name="voice_simulator_send">Enviar vía HTTP</string>
+    <string name="quick_actions_title">Acciones del televisor TCL</string>
+    <string name="media_controls_title">Volumen y reproducción</string>
+    <string name="alexa_setup_title">Configurar conector con Alexa</string>
+    <string name="history_title">Registro de comandos</string>
+    <string name="history_clear">Limpiar</string>
+    <string name="history_empty_title">Sin comandos recibidos</string>
+    <string name="history_empty_subtitle">Inicia el conector y prueba una acción o envía una petición desde Alexa.</string>
+    <string name="copied_to_clipboard">Copiado al portapapeles</string>
+    <string name="token_regenerated">Token de seguridad regenerado</string>
+    <string name="port_saved">Puerto guardado y conector reiniciado</string>
+    <string name="cd_hero_banner">Ilustración de conexión por voz entre Alexa y televisor TCL</string>
+    <string name="cd_copy">Copiar</string>
+    <string name="cd_toggle_token">Mostrar u ocultar token</string>
+    <string name="cd_regenerate_token">Regenerar token de seguridad</string>
+    <string name="cd_send_command">Enviar comando</string>
+</resources>

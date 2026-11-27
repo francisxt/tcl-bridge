@@ -1,0 +1,6 @@
+{
+  "name": "TCL Voice Bridge",
+  "description": "Conector Android TV para televisores TCL que recibe comandos de Alexa por red local y ejecuta apps y controles multimedia.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

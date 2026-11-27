@@ -1,0 +1,118 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTvCommand(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.phrase is string &&
+             data.phrase.size() >= 1 &&
+             data.phrase.size() <= 200 &&
+             (!('actionCode' in data) || (data.actionCode is string && data.actionCode.size() >= 1 && data.actionCode.size() <= 40)) &&
+             (!('query' in data) || (data.query is string && data.query.size() <= 120)) &&
+             data.source is string &&
+             data.source in ['alexa_cloud', 'remote_app', 'voice_simulator', 'local_http'] &&
+             data.status is string &&
+             data.status in ['PENDING', 'EXECUTED', 'NOT_INSTALLED', 'FAILED'] &&
+             (!('resultMessage' in data) || (data.resultMessage is string && data.resultMessage.size() <= 300)) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidTvDevice(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.deviceName is string &&
+             data.deviceName.size() >= 1 &&
+             data.deviceName.size() <= 80 &&
+             data.deviceRole is string &&
+             data.deviceRole in ['TV_RECEIVER', 'REMOTE_CONTROLLER'] &&
+             data.online is bool &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/tv_commands/{commandId} {
+      allow get: if isOwner(userId) && isValidId(commandId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(commandId) &&
+                       isValidTvCommand(incoming()) &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll(['userId', 'phrase', 'source', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'phrase', 'actionCode', 'query', 'source', 'status', 'resultMessage', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt <= request.time;
+
+      allow update: if isSignedIn() &&
+                       isValidTvCommand(incoming()) &&
+                       isOwner(userId) &&
+                       isValidId(commandId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().phrase == existing().phrase &&
+                       incoming().source == existing().source &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt <= request.time &&
+                       // Terminal state locking: only PENDING commands can transition once
+                       existing().status == 'PENDING' &&
+                       incoming().status in ['EXECUTED', 'NOT_INSTALLED', 'FAILED'] &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resultMessage', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(commandId);
+    }
+
+    match /users/{userId}/tv_devices/{deviceId} {
+      allow get: if isOwner(userId) && isValidId(deviceId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(deviceId) &&
+                       isValidTvDevice(incoming()) &&
+                       incoming().keys().hasAll(['userId', 'deviceName', 'deviceRole', 'online', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'deviceName', 'deviceRole', 'online', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt <= request.time;
+
+      allow update: if isSignedIn() &&
+                       isValidTvDevice(incoming()) &&
+                       isOwner(userId) &&
+                       isValidId(deviceId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['deviceName', 'deviceRole', 'online', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(deviceId);
+    }
+  }
+}
