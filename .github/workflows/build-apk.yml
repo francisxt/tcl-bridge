@@ -60,6 +60,20 @@ jobs:
           echo "- **SHA-1**: \`$SHA1\`" >> "$GITHUB_STEP_SUMMARY"
           echo "Si Google Sign-In te marca cancelado al instalar este APK, agrega este SHA-1 en Firebase Console -> Configuración del proyecto -> Tu app Android." >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Verify or restore app/google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ]; then
+            if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+              printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+              echo "Restored app/google-services.json from GitHub Secret GOOGLE_SERVICES_JSON"
+            else
+              echo "::error::Falta el archivo app/google-services.json en el repositorio. Descárgalo desde Firebase Console (proyecto gen-lang-client-0109890118) o desde el explorador de archivos de AI Studio (app/google-services.json) y súbelo a app/google-services.json o guárdalo en GitHub -> Settings -> Secrets -> Actions como GOOGLE_SERVICES_JSON."
+              exit 1
+            fi
+          fi
+
       - name: Build Debug APK
         run: gradle :app:assembleDebug --no-daemon
 
