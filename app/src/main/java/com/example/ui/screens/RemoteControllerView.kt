@@ -188,6 +188,9 @@ fun RemoteControllerView(
                 }
             }
 
+            // Control directo (Android TV Remote): vincular / estado
+            AtvLinkCard()
+
             // Single-view ergonomic remote control chassis
             Card(
                 modifier = Modifier

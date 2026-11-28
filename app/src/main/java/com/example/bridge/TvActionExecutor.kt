@@ -158,23 +158,20 @@ class TvActionExecutor(private val context: Context) {
         )
     }
 
-    /** Flechas, OK, Atrás y apagado: ver [TvKeyInjector]. */
+    /** Flechas, OK, Atrás y apagado recibidos por Firebase: ver [TvKeyInjector]. */
     private fun sendRemoteKey(action: TvAction, keyCode: Int): CommandExecutionResult {
-        // Si el envío anterior por ADB falló, explicarlo (p. ej. falta aceptar la depuración).
-        val previousError = TvKeyInjector.lastAdbError
-        val via = TvKeyInjector.send(context, keyCode)
-        return if (previousError != null && via == null) {
+        return if (TvKeyInjector.send(keyCode)) {
             CommandExecutionResult(
-                success = false,
-                status = CommandLogStatus.ERROR,
-                message = "${action.displayName}: $previousError",
+                success = true,
+                status = CommandLogStatus.SUCCESS,
+                message = "${action.displayName} enviado",
                 action = action
             )
         } else {
             CommandExecutionResult(
-                success = true,
-                status = CommandLogStatus.SUCCESS,
-                message = "${action.displayName} enviado" + (via?.let { " ($it)" } ?: ""),
+                success = false,
+                status = CommandLogStatus.ERROR,
+                message = "${action.displayName}: usa el control directo del teléfono (vincúlalo en el modo control remoto)",
                 action = action
             )
         }

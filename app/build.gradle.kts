@@ -119,13 +119,6 @@ dependencies {
 
   implementation(libs.firebase.auth)
   implementation(libs.firebase.messaging)
-  implementation(libs.dadb) {
-    // dadb publica por error una herramienta de pruebas de GraalVM como dependencia de
-    // runtime, que arrastra JUnit y rompe el empaquetado (META-INF/LICENSE.md duplicado).
-    exclude(group = "org.graalvm.buildtools")
-    exclude(group = "org.junit.platform")
-    exclude(group = "org.junit.jupiter")
-  }
   implementation(libs.androidx.credentials)
   implementation(libs.androidx.credentials.play.services)
   implementation(libs.googleid)

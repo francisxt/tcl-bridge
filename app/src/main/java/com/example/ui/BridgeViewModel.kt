@@ -1,6 +1,7 @@
 package com.example.ui
 
 import android.content.Context
+import android.view.KeyEvent
 import android.provider.Settings
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -13,6 +14,7 @@ import com.example.bridge.ParsedCommand
 import com.example.bridge.ServerStatus
 import com.example.bridge.SpanishVoiceParser
 import com.example.bridge.TvAction
+import com.example.atvremote.AtvRemote
 import com.example.bridge.TvActionExecutor
 import com.example.bridge.TvBridgeAccessibilityService
 import com.example.data.BridgeSettings
@@ -154,6 +156,7 @@ class BridgeViewModel(
             )
 
     init {
+        AtvRemote.init(appContext)
         initialize()
         observeServiceRuntime()
     }
@@ -396,9 +399,33 @@ class BridgeViewModel(
 
     fun triggerAction(action: TvAction) {
         if (_uiState.value.deviceRole == DeviceRole.REMOTE_CONTROLLER) {
+            // Control directo (Android TV Remote): instantáneo y sin pasar por Firebase.
+            val directKey = DIRECT_REMOTE_KEYS[action]
+            if (directKey != null && AtvRemote.state.value.isPaired) {
+                sendDirectRemoteKey(directKey)
+                return
+            }
+            if (action in DIRECT_ONLY_ACTIONS) {
+                _uiState.update {
+                    it.copy(snackbarMessage = "Vincula el control directo con tu TV (botón \"Vincular\" arriba)")
+                }
+                return
+            }
             sendCloudCommand(customPhrase = action.samplePhrase, explicitAction = action)
         } else {
             triggerDirectLocalAction(action)
+        }
+    }
+
+    private fun sendDirectRemoteKey(keyCode: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                AtvRemote.sendKey(keyCode)
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(snackbarMessage = e.message ?: "No se pudo enviar la tecla al TV")
+                }
+            }
         }
     }
 
@@ -528,3 +555,25 @@ class BridgeViewModel(
         const val STOP_TIMEOUT_MILLIS = 5000L
     }
 }
+
+/** Teclas que el teléfono envía directo al servicio Android TV Remote (KeyEvent.KEYCODE_*). */
+private val DIRECT_REMOTE_KEYS: Map<TvAction, Int> = mapOf(
+    TvAction.NAV_UP to KeyEvent.KEYCODE_DPAD_UP,
+    TvAction.NAV_DOWN to KeyEvent.KEYCODE_DPAD_DOWN,
+    TvAction.NAV_LEFT to KeyEvent.KEYCODE_DPAD_LEFT,
+    TvAction.NAV_RIGHT to KeyEvent.KEYCODE_DPAD_RIGHT,
+    TvAction.NAV_SELECT to KeyEvent.KEYCODE_DPAD_CENTER,
+    TvAction.NAV_BACK to KeyEvent.KEYCODE_BACK,
+    TvAction.GO_HOME to KeyEvent.KEYCODE_HOME,
+    TvAction.VOLUME_UP to KeyEvent.KEYCODE_VOLUME_UP,
+    TvAction.VOLUME_DOWN to KeyEvent.KEYCODE_VOLUME_DOWN,
+    TvAction.VOLUME_MUTE to KeyEvent.KEYCODE_VOLUME_MUTE,
+    // POWER alterna: apaga si está encendido y enciende si está en reposo.
+    TvAction.POWER_OFF to KeyEvent.KEYCODE_POWER
+)
+
+/** Sin vinculación no hay forma fiable de enviarlas en Android 11 (sin depuración). */
+private val DIRECT_ONLY_ACTIONS = setOf(
+    TvAction.NAV_UP, TvAction.NAV_DOWN, TvAction.NAV_LEFT, TvAction.NAV_RIGHT,
+    TvAction.NAV_SELECT, TvAction.POWER_OFF
+)
