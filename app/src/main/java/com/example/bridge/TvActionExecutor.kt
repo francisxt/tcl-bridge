@@ -60,6 +60,22 @@ class TvActionExecutor(private val context: Context) {
             TvAction.OPEN_TWITCH -> launchStreamingApp(command.action)
 
             TvAction.SEARCH_YOUTUBE -> searchOnYouTube(command.query)
+            TvAction.SEARCH_SPOTIFY -> searchInApp(
+                action = TvAction.SEARCH_SPOTIFY,
+                openAction = TvAction.OPEN_SPOTIFY,
+                query = command.query,
+                appName = "Spotify",
+                // Spotify TV acepta open.spotify.com/search (verificado en el TV) y el esquema spotify:
+                uriTemplates = listOf("https://open.spotify.com/search/%s", "spotify:search:%s")
+            )
+            TvAction.SEARCH_NETFLIX -> searchInApp(
+                action = TvAction.SEARCH_NETFLIX,
+                openAction = TvAction.OPEN_NETFLIX,
+                query = command.query,
+                appName = "Netflix",
+                // Netflix TV solo acepta el esquema nflx:// para búsquedas (https://…/search no).
+                uriTemplates = listOf("nflx://www.netflix.com/search?q=%s")
+            )
             TvAction.OPEN_SETTINGS -> openSystemSettings()
             TvAction.VOLUME_UP -> adjustVolume(AudioManager.ADJUST_RAISE, "Volumen subido")
             TvAction.VOLUME_DOWN -> adjustVolume(AudioManager.ADJUST_LOWER, "Volumen bajado")
@@ -107,6 +123,52 @@ class TvActionExecutor(private val context: Context) {
             status = CommandLogStatus.NOT_INSTALLED,
             message = "${action.displayName} no está instalada en este dispositivo",
             action = action
+        )
+    }
+
+    /**
+     * Busca en una app de streaming por deep link. Prueba cada plantilla en orden
+     * (con %s = texto codificado) dirigida al paquete instalado; si ninguna funciona,
+     * al menos abre la app.
+     */
+    private fun searchInApp(
+        action: TvAction,
+        openAction: TvAction,
+        query: String?,
+        appName: String,
+        uriTemplates: List<String>
+    ): CommandExecutionResult {
+        val cleanQuery = SpanishVoiceParser.sanitizeQuery(query)
+            ?: return launchStreamingApp(openAction)
+        val pkg = findInstalledPackage(action.candidatePackages)
+            ?: return CommandExecutionResult(
+                success = false,
+                status = CommandLogStatus.NOT_INSTALLED,
+                message = "$appName no está instalada en este dispositivo",
+                action = action,
+                query = cleanQuery
+            )
+        val encoded = Uri.encode(cleanQuery)
+        for (template in uriTemplates) {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(template.format(encoded))).apply {
+                setPackage(pkg)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            if (intent.resolveActivity(packageManager) == null) continue
+            val result = startActivitySafely(
+                intent = intent,
+                action = action,
+                successMessage = "Buscando \"$cleanQuery\" en $appName",
+                query = cleanQuery
+            )
+            if (result.success) return result
+        }
+        // Sin deep link compatible: abrir la app para que al menos quede en pantalla.
+        val opened = launchStreamingApp(openAction)
+        return opened.copy(
+            message = "$appName abierto, pero no acepta búsquedas directas: busca \"$cleanQuery\" manualmente",
+            action = action,
+            query = cleanQuery
         )
     }
 

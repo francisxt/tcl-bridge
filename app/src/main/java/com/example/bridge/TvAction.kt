@@ -37,6 +37,28 @@ enum class TvAction(
         ),
         webFallbackUrl = "https://www.youtube.com/results?search_query="
     ),
+    SEARCH_SPOTIFY(
+        code = "search_spotify",
+        displayName = "Buscar en Spotify",
+        subtitle = "Busca una canción, artista o álbum",
+        samplePhrase = "Busca Bad Bunny en Spotify",
+        isAppLaunch = false,
+        candidatePackages = listOf(
+            "com.spotify.tv.android",
+            "com.spotify.music"
+        )
+    ),
+    SEARCH_NETFLIX(
+        code = "search_netflix",
+        displayName = "Buscar en Netflix",
+        subtitle = "Busca una película o serie",
+        samplePhrase = "Busca Stranger Things en Netflix",
+        isAppLaunch = false,
+        candidatePackages = listOf(
+            "com.netflix.ninja",
+            "com.netflix.mediaclient"
+        )
+    ),
     OPEN_NETFLIX(
         code = "open_netflix",
         displayName = "Netflix",
@@ -213,6 +235,10 @@ enum class TvAction(
         isAppLaunch = false,
         keyCode = KeyEvent.KEYCODE_SLEEP
     );
+
+    /** Acciones de búsqueda: llevan el texto a buscar en `query`. */
+    val isSearch: Boolean
+        get() = this == SEARCH_YOUTUBE || this == SEARCH_SPOTIFY || this == SEARCH_NETFLIX
 
     companion object {
         fun fromCode(rawCode: String?): TvAction? {

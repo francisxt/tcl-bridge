@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
@@ -85,7 +87,7 @@ fun RemoteDpad(
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 RemoteSquareKey(
                     icon = Icons.Rounded.PowerSettingsNew,
@@ -102,6 +104,11 @@ fun RemoteDpad(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
+                )
+                // Separador como el de Vol + / Vol −
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant
                 )
                 RemoteSquareKey(
                     icon = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -149,6 +156,7 @@ fun RemoteDpad(
                         icon = null,
                         label = "OK",
                         accent = AlexaCyan,
+                        filled = true,
                         tag = "remote_nav_ok",
                         onClick = { onAction(TvAction.NAV_SELECT) },
                         modifier = Modifier.weight(1f)
@@ -227,12 +235,15 @@ private fun RemoteSquareKey(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     accent: Color = MaterialTheme.colorScheme.onSurface,
+    /** true = cuadrado gris de fondo (solo el botón OK). */
+    filled: Boolean = false,
     contentDescription: String? = label
 ) {
     Box(
         modifier = modifier
             .heightIn(min = KeyHeight)
             .clip(KeyShape)
+            .then(if (filled) Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh) else Modifier)
             .clickable(onClick = onClick)
             .testTag(tag),
         contentAlignment = Alignment.Center

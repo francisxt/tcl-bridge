@@ -7,14 +7,23 @@ object SpanishVoiceParser {
     private const val MAX_INPUT_LENGTH = 200
     private const val MAX_QUERY_LENGTH = 120
 
-    private val searchYoutubeRegex = Regex(
-        pattern = "(?:busca|buscar|pon|reproduce|search|play)\\s+(.+?)\\s+(?:en|on)\\s+youtube",
+    /** "busca/pon/reproduce X en youtube|spotify|netflix" */
+    private val searchInAppRegex = Regex(
+        pattern = "(?:busca|buscar|buscame|pon|ponme|reproduce|reproducir|escucha|escuchar|mira|ver|search|play)" +
+            "\\s+(.+?)\\s+(?:en|on)\\s+(youtube|you tube|spotify|netflix)\\b",
         option = RegexOption.IGNORE_CASE
     )
 
-    private val youtubePrefixSearchRegex = Regex(
-        pattern = "youtube\\s+(?:busca|buscar|search)\\s+(.+)",
+    /** "spotify busca X", "youtube pon X" */
+    private val appPrefixSearchRegex = Regex(
+        pattern = "(youtube|you tube|spotify|netflix)\\s+(?:busca|buscar|search|pon|reproduce)\\s+(.+)",
         option = RegexOption.IGNORE_CASE
+    )
+
+    /** Quita muletillas al inicio: "la cancion X" → "X", "la pelicula de X" → "X". */
+    private val leadingFillerRegex = Regex(
+        "^(?:(?:la|el|una|un|las|los)\\s+)?(?:cancion|canciones|tema|musica|pelicula|peliculas|serie|series|" +
+            "video|videos|documental|programa)(?:\\s+(?:de|del|llamada|llamado))?\\s+"
     )
 
     fun parse(actionCode: String?, phrase: String?, query: String? = null): ParsedCommand? {
@@ -25,7 +34,7 @@ object SpanishVoiceParser {
         if (explicitAction != null) {
             return ParsedCommand(
                 action = explicitAction,
-                query = if (explicitAction == TvAction.SEARCH_YOUTUBE || explicitAction == TvAction.OPEN_APP) {
+                query = if (explicitAction.isSearch || explicitAction == TvAction.OPEN_APP) {
                     sanitizedQuery
                 } else {
                     null
@@ -40,14 +49,15 @@ object SpanishVoiceParser {
 
         val normalized = normalizeText(rawPhrase)
 
-        // Check YouTube search patterns first (e.g., "busca música relajante en youtube")
-        val searchMatch = searchYoutubeRegex.find(normalized)
-            ?: youtubePrefixSearchRegex.find(normalized)
-        if (searchMatch != null) {
-            val extractedQuery = sanitizeQuery(searchMatch.groupValues.getOrNull(1))
+        // Búsquedas en apps primero (p. ej. "busca la canción despacito en spotify")
+        val inApp = searchInAppRegex.find(normalized)?.let { it.groupValues[1] to it.groupValues[2] }
+            ?: appPrefixSearchRegex.find(normalized)?.let { it.groupValues[2] to it.groupValues[1] }
+        if (inApp != null) {
+            val (rawQuery, app) = inApp
+            val extractedQuery = sanitizeQuery(rawQuery.replace(leadingFillerRegex, ""))
             if (!extractedQuery.isNullOrBlank()) {
                 return ParsedCommand(
-                    action = TvAction.SEARCH_YOUTUBE,
+                    action = searchActionFor(app),
                     query = extractedQuery,
                     rawInput = rawPhrase
                 )
@@ -59,10 +69,14 @@ object SpanishVoiceParser {
             containsAny(normalized, "youtube", "you tube") -> {
                 if (!sanitizedQuery.isNullOrBlank()) TvAction.SEARCH_YOUTUBE else TvAction.OPEN_YOUTUBE
             }
-            containsAny(normalized, "netflix") -> TvAction.OPEN_NETFLIX
+            containsAny(normalized, "netflix") -> {
+                if (!sanitizedQuery.isNullOrBlank()) TvAction.SEARCH_NETFLIX else TvAction.OPEN_NETFLIX
+            }
             containsAny(normalized, "prime video", "amazon prime", "prime") -> TvAction.OPEN_PRIME_VIDEO
             containsAny(normalized, "disney", "disney plus", "disney+") -> TvAction.OPEN_DISNEY
-            containsAny(normalized, "spotify") -> TvAction.OPEN_SPOTIFY
+            containsAny(normalized, "spotify") -> {
+                if (!sanitizedQuery.isNullOrBlank()) TvAction.SEARCH_SPOTIFY else TvAction.OPEN_SPOTIFY
+            }
             containsAny(normalized, "twitch") -> TvAction.OPEN_TWITCH
             containsAny(normalized, "ajuste", "configuracion", "settings") -> TvAction.OPEN_SETTINGS
             containsAny(normalized, "sube", "subir", "mas volumen", "aumenta", "volume up") -> TvAction.VOLUME_UP
@@ -85,9 +99,15 @@ object SpanishVoiceParser {
 
         return ParsedCommand(
             action = action,
-            query = if (action == TvAction.SEARCH_YOUTUBE) sanitizedQuery else null,
+            query = if (action.isSearch) sanitizedQuery else null,
             rawInput = rawPhrase
         )
+    }
+
+    private fun searchActionFor(app: String): TvAction = when (app) {
+        "spotify" -> TvAction.SEARCH_SPOTIFY
+        "netflix" -> TvAction.SEARCH_NETFLIX
+        else -> TvAction.SEARCH_YOUTUBE
     }
 
     fun sanitizeQuery(raw: String?): String? {

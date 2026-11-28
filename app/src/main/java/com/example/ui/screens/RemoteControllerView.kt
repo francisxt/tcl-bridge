@@ -420,6 +420,73 @@ fun RemoteControllerView(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
+                    // Barra para escribir o dictar comandos (encima de "Mis apps")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = uiState.voiceInput,
+                            onValueChange = onVoiceInputChanged,
+                            placeholder = {
+                                Text(
+                                    text = "Ej: Busca música en YouTube",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                            keyboardActions = KeyboardActions(onSend = { onSendCloudPhrase(null) }),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = AlexaCyan,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                                focusedContainerColor = ObsidianBackground.copy(alpha = 0.72f),
+                                unfocusedContainerColor = ObsidianBackground.copy(alpha = 0.55f)
+                            ),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("remote_voice_phrase_input")
+                        )
+
+                        // Dictar por voz: muestra lo reconocido y lo envía al TV de inmediato.
+                        VoiceDictationButton(
+                            enabled = !uiState.isSendingCommand,
+                            onRecognized = { spoken ->
+                                onVoiceInputChanged(spoken)
+                                onSendCloudPhrase(spoken)
+                            }
+                        )
+
+                        FilledTonalIconButton(
+                            onClick = { onSendCloudPhrase(null) },
+                            enabled = !uiState.isSendingCommand,
+                            modifier = Modifier
+                                .size(54.dp)
+                                .testTag("remote_send_phrase_button"),
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = AlexaCyan,
+                                contentColor = ObsidianBackground
+                            )
+                        ) {
+                            if (uiState.isSendingCommand) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = ObsidianBackground
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.Send,
+                                    contentDescription = stringResource(R.string.cd_send_command)
+                                )
+                            }
+                        }
+                    }
+
                     // Row 3: apps del TV. Si el TV ya publicó su lista, se muestran las apps
                     // fijadas por el usuario; si no, los accesos fijos de siempre.
                     if (installedApps.isNotEmpty()) {
@@ -502,73 +569,6 @@ fun RemoteControllerView(
                             }
                         }
 
-                    }
-
-                    // Row 4: Compact voice/search bar right at the bottom of the remote
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedTextField(
-                            value = uiState.voiceInput,
-                            onValueChange = onVoiceInputChanged,
-                            placeholder = {
-                                Text(
-                                    text = "Ej: Busca música en YouTube",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                            keyboardActions = KeyboardActions(onSend = { onSendCloudPhrase(null) }),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = AlexaCyan,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                                focusedContainerColor = ObsidianBackground.copy(alpha = 0.72f),
-                                unfocusedContainerColor = ObsidianBackground.copy(alpha = 0.55f)
-                            ),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("remote_voice_phrase_input")
-                        )
-
-                        // Dictar por voz: muestra lo reconocido y lo envía al TV de inmediato.
-                        VoiceDictationButton(
-                            enabled = !uiState.isSendingCommand,
-                            onRecognized = { spoken ->
-                                onVoiceInputChanged(spoken)
-                                onSendCloudPhrase(spoken)
-                            }
-                        )
-
-                        FilledTonalIconButton(
-                            onClick = { onSendCloudPhrase(null) },
-                            enabled = !uiState.isSendingCommand,
-                            modifier = Modifier
-                                .size(54.dp)
-                                .testTag("remote_send_phrase_button"),
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = AlexaCyan,
-                                contentColor = ObsidianBackground
-                            )
-                        ) {
-                            if (uiState.isSendingCommand) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp,
-                                    color = ObsidianBackground
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.Send,
-                                    contentDescription = stringResource(R.string.cd_send_command)
-                                )
-                            }
-                        }
                     }
                 }
             }
