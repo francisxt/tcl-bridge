@@ -84,7 +84,9 @@ import com.example.ui.screens.AlexaSetupScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.ControlScreen
 import com.example.ui.screens.HistoryScreen
+import com.example.ui.screens.aliveTvCount
 import com.example.ui.screens.computeAlexaConnectionInfo
+import com.example.ui.screens.rememberNowMillis
 import com.example.ui.theme.AlexaCyan
 import com.example.ui.theme.AlexaCyanContainer
 import com.example.ui.theme.MidnightSurface
@@ -238,6 +240,10 @@ private fun AuthenticatedBridgeApp(user: FirebaseUser) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val cloudCommandsState by viewModel.cloudCommandsState.collectAsStateWithLifecycle()
     val cloudDevicesState by viewModel.cloudDevicesState.collectAsStateWithLifecycle()
+    val nowMillis by rememberNowMillis()
+    // Si aún no cargan los dispositivos, no alarmar: se asume conectado.
+    val isTvAlive = (cloudDevicesState as? CloudStreamState.Success)
+        ?.data?.aliveTvCount(nowMillis)?.let { it > 0 } ?: true
 
     var hasNotifPermission by remember { mutableStateOf(hasPostNotificationsPermission(context)) }
     val notifPermissionLauncher = rememberLauncherForActivityResult(
@@ -450,7 +456,8 @@ private fun AuthenticatedBridgeApp(user: FirebaseUser) {
                                 selectedTab = BridgeTab.CONTROL
                                 viewModel.sendCloudCommand(customPhrase = "Abre YouTube")
                             },
-                            modifier = contentModifier
+                            modifier = contentModifier,
+                            isTvAlive = isTvAlive
                         )
                     }
                 }

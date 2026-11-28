@@ -129,7 +129,8 @@ fun ControlScreen(
     modifier: Modifier = Modifier
 ) {
     val connectedDevices = (cloudDevicesState as? CloudStreamState.Success)?.data.orEmpty()
-    val onlineTvCount = connectedDevices.count { it.online && it.parsedRole() == DeviceRole.TV_RECEIVER }
+    val nowMillis by rememberNowMillis()
+    val onlineTvCount = connectedDevices.aliveTvCount(nowMillis)
 
     if (uiState.deviceRole == DeviceRole.REMOTE_CONTROLLER) {
         RemoteControllerView(

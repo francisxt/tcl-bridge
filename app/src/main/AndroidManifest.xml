@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Instalar actualizaciones descargadas desde GitHub Releases -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Arrancar el puente al encender el TV -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <uses-feature
         android:name="android.software.leanback"
@@ -70,6 +72,33 @@
             android:name=".bridge.BridgeForegroundService"
             android:exported="false"
             android:foregroundServiceType="remoteMessaging" />
+
+        <!-- Arranca el puente al encender el TV y tras cada actualización de la app -->
+        <receiver
+            android:name=".bridge.BridgeBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Despertador cada minuto: respaldo cuando TGuard de TCL mata el proceso -->
+        <receiver
+            android:name=".bridge.BridgeWakeupReceiver"
+            android:exported="false" />
+
+        <!-- Push FCM de la Cloud Function wakeTvOnCommand: despierta el TV al llegar un comando -->
+        <service
+            android:name=".bridge.BridgeMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
         <!-- Comparte el APK descargado con el instalador del sistema -->
         <provider

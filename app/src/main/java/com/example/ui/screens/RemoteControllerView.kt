@@ -498,6 +498,15 @@ fun RemoteControllerView(
                                 .testTag("remote_voice_phrase_input")
                         )
 
+                        // Dictar por voz: muestra lo reconocido y lo envía al TV de inmediato.
+                        VoiceDictationButton(
+                            enabled = !uiState.isSendingCommand,
+                            onRecognized = { spoken ->
+                                onVoiceInputChanged(spoken)
+                                onSendCloudPhrase(spoken)
+                            }
+                        )
+
                         FilledTonalIconButton(
                             onClick = { onSendCloudPhrase(null) },
                             enabled = !uiState.isSendingCommand,

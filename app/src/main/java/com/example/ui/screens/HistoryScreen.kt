@@ -89,21 +89,32 @@ fun HistoryScreen(
     localLogs: List<CommandLogEntry>,
     onClearAllLogs: () -> Unit,
     onRunSampleTest: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** false si ningún TV receptor envió heartbeat recientemente. */
+    isTvAlive: Boolean = true
 ) {
     val timeFormatter = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
 
-    val cloudItems = remember(cloudCommandsState) {
+    val cloudItems = remember(cloudCommandsState, isTvAlive) {
         val commands = (cloudCommandsState as? CloudStreamState.Success)?.data.orEmpty()
         commands.map { cmd ->
             val ts = (cmd.updatedAt ?: cmd.createdAt ?: Timestamp.now()).toDate().time
             val (accent, container, badge, icon) = when (cmd.parsedStatus()) {
-                CloudCommandStatus.PENDING -> Quad(
-                    AlexaCyan,
-                    AlexaCyanContainer,
-                    "En cola",
-                    Icons.Rounded.HourglassTop
-                )
+                CloudCommandStatus.PENDING -> if (isTvAlive) {
+                    Quad(
+                        AlexaCyan,
+                        AlexaCyanContainer,
+                        "En cola",
+                        Icons.Rounded.HourglassTop
+                    )
+                } else {
+                    Quad(
+                        AmberWarm,
+                        AmberContainer,
+                        "TV sin conexión",
+                        Icons.Rounded.WarningAmber
+                    )
+                }
                 CloudCommandStatus.EXECUTED -> Quad(
                     SignalEmerald,
                     SignalEmeraldContainer,
@@ -130,7 +141,11 @@ fun HistoryScreen(
                 sourceLabel = "Firebase • ${cmd.source}",
                 title = "\"${cmd.phrase}\"",
                 detail = cmd.resultMessage ?: if (cmd.parsedStatus() == CloudCommandStatus.PENDING) {
-                    "Esperando que el televisor TCL Google TV ejecute la acción..."
+                    if (isTvAlive) {
+                        "Esperando que el televisor TCL Google TV ejecute la acción..."
+                    } else {
+                        "El televisor no responde (app cerrada o TV apagado). Se ejecutará cuando el TV se reconecte."
+                    }
                 } else {
                     "Procesado desde el puente en la nube"
                 },

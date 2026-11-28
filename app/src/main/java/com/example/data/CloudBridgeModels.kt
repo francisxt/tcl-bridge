@@ -59,4 +59,20 @@ data class CloudTvDevice(
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
     fun parsedRole(): DeviceRole = DeviceRole.fromRaw(deviceRole)
+
+    /**
+     * true si el dispositivo está marcado online Y envió heartbeat recientemente.
+     * Si TCL/Android mata la app del TV, `online` queda en true pero `updatedAt` envejece.
+     */
+    fun isAlive(nowMillis: Long = System.currentTimeMillis()): Boolean {
+        if (!online) return false
+        val lastSeen = updatedAt?.toDate()?.time ?: return false
+        return nowMillis - lastSeen < HEARTBEAT_STALE_MS
+    }
+
+    companion object {
+        /** El TV envía heartbeat cada 60 s; se da margen para 2 latidos perdidos + red. */
+        const val HEARTBEAT_INTERVAL_MS = 60_000L
+        const val HEARTBEAT_STALE_MS = 150_000L
+    }
 }

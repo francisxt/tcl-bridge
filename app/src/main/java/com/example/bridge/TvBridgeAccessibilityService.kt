@@ -24,6 +24,9 @@ class TvBridgeAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         Log.i(TAG, "Accessibility service connected")
+        // Android vuelve a enlazar este servicio tras un kill o al encender el TV:
+        // aprovechamos para levantar también el puente de Alexa.
+        BridgeAutoStart.startIfConfigured(this)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit

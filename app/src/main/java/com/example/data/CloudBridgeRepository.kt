@@ -248,6 +248,60 @@ class CloudBridgeRepository(
         }
     }
 
+    /**
+     * Heartbeat del televisor: solo toca `online` y `updatedAt` (lo que permiten las reglas
+     * de Firestore para un update). El teléfono considera al TV desconectado si `updatedAt`
+     * tiene más de [CloudTvDevice.HEARTBEAT_STALE_MS].
+     * Devuelve failure si el documento aún no existe (el llamador hace upsert).
+     */
+    suspend fun touchDevice(userId: String, deviceId: String): Result<Unit> {
+        val sanitizedId = sanitizeDeviceId(deviceId)
+        return try {
+            val uid = requireUserId(userId)
+            db.collection("users")
+                .document(uid)
+                .collection("tv_devices")
+                .document(sanitizedId)
+                .update(
+                    mapOf(
+                        "online" to true,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Guarda el token FCM del TV para que la Cloud Function pueda despertarlo con un push.
+     * Requiere que el documento del dispositivo ya exista (lo crea el heartbeat).
+     */
+    suspend fun updateFcmToken(userId: String, deviceId: String, token: String): Result<Unit> {
+        val sanitizedId = sanitizeDeviceId(deviceId)
+        return try {
+            val uid = requireUserId(userId)
+            db.collection("users")
+                .document(uid)
+                .collection("tv_devices")
+                .document(sanitizedId)
+                .update(
+                    mapOf(
+                        "fcmToken" to token,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     private fun sanitizeDeviceId(raw: String): String {
         val cleaned = raw.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(64)
         return cleaned.ifBlank { "tcl_device_default" }

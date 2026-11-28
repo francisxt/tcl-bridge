@@ -21,24 +21,29 @@ import com.example.data.BridgeSettingsRepository
 import com.example.data.CloudBridgeRepository
 import com.example.data.CloudCommandStatus
 import com.example.data.CloudTvCommand
+import com.example.data.CloudTvDevice
 import com.example.data.DeviceRole
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicLong
@@ -70,6 +75,8 @@ object BridgeServiceController {
     }
 
     fun stop(context: Context) {
+        // Apagado intencional: no volver a despertar el puente.
+        BridgeWakeup.cancel(context)
         val intent = Intent(context.applicationContext, BridgeForegroundService::class.java).apply {
             action = BridgeForegroundService.ACTION_STOP
         }
@@ -171,6 +178,7 @@ class BridgeForegroundService : Service() {
 
     private var settingsJob: Job? = null
     private var cloudObserverJob: Job? = null
+    private var heartbeatJob: Job? = null
     private var currentSettings: BridgeSettings = BridgeSettings()
     private var activeUid: String? = null
     private val processedCloudCommandIds = Collections.synchronizedSet(mutableSetOf<String>())
@@ -216,6 +224,8 @@ class BridgeForegroundService : Service() {
         ensureNotificationChannel()
         promoteToForeground("Escuchando comandos de Alexa en segundo plano")
         BridgeServiceController.updateServiceRunning(true)
+        // Respaldo por si el sistema (TGuard de TCL) mata el proceso.
+        BridgeWakeup.schedule(applicationContext)
 
         settingsJob = serviceScope.launch {
             currentSettings = settingsRepository.ensureInitialized(DeviceRole.TV_RECEIVER)
@@ -280,6 +290,7 @@ class BridgeForegroundService : Service() {
         if (activeUid == uid && cloudObserverJob?.isActive == true) return
         stopCloudObserver()
         activeUid = uid
+        startHeartbeat(uid)
 
         cloudObserverJob = serviceScope.launch {
             cloudRepository.observeCommands(uid)
@@ -423,7 +434,63 @@ class BridgeForegroundService : Service() {
     private fun stopCloudObserver() {
         cloudObserverJob?.cancel()
         cloudObserverJob = null
+        heartbeatJob?.cancel()
+        heartbeatJob = null
         activeUid = null
+    }
+
+    /**
+     * Marca este TV como vivo en Firestore cada [CloudTvDevice.HEARTBEAT_INTERVAL_MS].
+     * Si el sistema mata el proceso, el latido se detiene y el teléfono muestra
+     * "TV desconectado" en vez de dejar los comandos "En cola" sin explicación.
+     */
+    private fun startHeartbeat(uid: String) {
+        heartbeatJob?.cancel()
+        heartbeatJob = serviceScope.launch {
+            val deviceId = settingsRepository.ensureInitialized(DeviceRole.TV_RECEIVER).deviceId
+            val deviceName = listOfNotNull(
+                Build.MANUFACTURER?.takeIf { it.isNotBlank() },
+                Build.MODEL?.takeIf { it.isNotBlank() }
+            ).joinToString(" ").ifBlank { "TCL Google TV" }
+            var fcmTokenRegistered = false
+            var beat = 0
+            while (isActive) {
+                val touched = cloudRepository.touchDevice(uid, deviceId)
+                if (touched.isFailure) {
+                    // El documento aún no existe (o falló la red): crear/actualizar completo.
+                    cloudRepository.upsertDeviceStatus(
+                        userId = uid,
+                        deviceId = deviceId,
+                        deviceName = deviceName,
+                        role = DeviceRole.TV_RECEIVER,
+                        online = true
+                    ).onFailure { Log.w(TAG, "Heartbeat failed", it) }
+                }
+                // Si las reglas aún no permiten fcmToken, reintentar solo cada ~30 min.
+                if (!fcmTokenRegistered && beat % 30 == 0) {
+                    // Token para que la Cloud Function despierte este TV con un push.
+                    fcmTokenRegistered = try {
+                        val token = FirebaseMessaging.getInstance().token.await()
+                        val prefs = getSharedPreferences(FCM_PREFS, MODE_PRIVATE)
+                        val savedKey = "token_${uid}_$deviceId"
+                        if (prefs.getString(savedKey, null) == token) {
+                            true // ya está guardado en Firestore
+                        } else {
+                            cloudRepository.updateFcmToken(uid, deviceId, token).isSuccess.also { ok ->
+                                if (ok) prefs.edit().putString(savedKey, token).apply()
+                            }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(TAG, "No se pudo obtener el token FCM", e)
+                        false
+                    }
+                }
+                beat++
+                delay(CloudTvDevice.HEARTBEAT_INTERVAL_MS)
+            }
+        }
     }
 
     private fun promoteToForeground(contentText: String) {
@@ -513,6 +580,7 @@ class BridgeForegroundService : Service() {
 
         private const val CHANNEL_ID = "tcl_voice_bridge_service"
         private const val NOTIFICATION_ID = 4108
+        private const val FCM_PREFS = "bridge_fcm"
         private const val TAG = "BridgeFgService"
     }
 }
