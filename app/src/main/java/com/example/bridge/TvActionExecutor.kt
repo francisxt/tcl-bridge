@@ -50,6 +50,7 @@ class TvActionExecutor(private val context: Context) {
     }
 
     fun execute(command: ParsedCommand): CommandExecutionResult {
+        command.action.keyCode?.let { return sendRemoteKey(command.action, it) }
         return when (command.action) {
             TvAction.OPEN_YOUTUBE,
             TvAction.OPEN_NETFLIX,
@@ -69,6 +70,10 @@ class TvActionExecutor(private val context: Context) {
             TvAction.GO_HOME -> goToHomeScreen()
             TvAction.OPEN_BRIDGE_APP -> bringBridgeAppToFront()
             TvAction.OPEN_APP -> openInstalledApp(command.query)
+            // Se resuelven arriba por keyCode.
+            TvAction.NAV_UP, TvAction.NAV_DOWN, TvAction.NAV_LEFT, TvAction.NAV_RIGHT,
+            TvAction.NAV_SELECT, TvAction.NAV_BACK, TvAction.POWER_OFF ->
+                sendRemoteKey(command.action, command.action.keyCode ?: KeyEvent.KEYCODE_UNKNOWN)
         }
     }
 
@@ -151,6 +156,28 @@ class TvActionExecutor(private val context: Context) {
             action = TvAction.OPEN_SETTINGS,
             successMessage = "Ajustes del televisor abiertos"
         )
+    }
+
+    /** Flechas, OK, Atrás y apagado: ver [TvKeyInjector]. */
+    private fun sendRemoteKey(action: TvAction, keyCode: Int): CommandExecutionResult {
+        // Si el envío anterior por ADB falló, explicarlo (p. ej. falta aceptar la depuración).
+        val previousError = TvKeyInjector.lastAdbError
+        val via = TvKeyInjector.send(context, keyCode)
+        return if (previousError != null && via == null) {
+            CommandExecutionResult(
+                success = false,
+                status = CommandLogStatus.ERROR,
+                message = "${action.displayName}: $previousError",
+                action = action
+            )
+        } else {
+            CommandExecutionResult(
+                success = true,
+                status = CommandLogStatus.SUCCESS,
+                message = "${action.displayName} enviado" + (via?.let { " ($it)" } ?: ""),
+                action = action
+            )
+        }
     }
 
     /** Abre una app instalada por nombre de paquete (enviado desde el control remoto). */

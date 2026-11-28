@@ -1,5 +1,7 @@
 package com.example.bridge
 
+import android.view.KeyEvent
+
 enum class TvAction(
     val code: String,
     val displayName: String,
@@ -7,7 +9,9 @@ enum class TvAction(
     val samplePhrase: String,
     val isAppLaunch: Boolean,
     val candidatePackages: List<String> = emptyList(),
-    val webFallbackUrl: String? = null
+    val webFallbackUrl: String? = null,
+    /** Tecla del control que se envía al TV (navegación / apagado). */
+    val keyCode: Int? = null
 ) {
     OPEN_YOUTUBE(
         code = "open_youtube",
@@ -152,6 +156,62 @@ enum class TvAction(
         subtitle = "Abre una app instalada en el TV",
         samplePhrase = "Abre la app",
         isAppLaunch = false
+    ),
+    NAV_UP(
+        code = "nav_up",
+        displayName = "Arriba",
+        subtitle = "Flecha arriba del control",
+        samplePhrase = "Arriba",
+        isAppLaunch = false,
+        keyCode = KeyEvent.KEYCODE_DPAD_UP
+    ),
+    NAV_DOWN(
+        code = "nav_down",
+        displayName = "Abajo",
+        subtitle = "Flecha abajo del control",
+        samplePhrase = "Abajo",
+        isAppLaunch = false,
+        keyCode = KeyEvent.KEYCODE_DPAD_DOWN
+    ),
+    NAV_LEFT(
+        code = "nav_left",
+        displayName = "Izquierda",
+        subtitle = "Flecha izquierda del control",
+        samplePhrase = "Izquierda",
+        isAppLaunch = false,
+        keyCode = KeyEvent.KEYCODE_DPAD_LEFT
+    ),
+    NAV_RIGHT(
+        code = "nav_right",
+        displayName = "Derecha",
+        subtitle = "Flecha derecha del control",
+        samplePhrase = "Derecha",
+        isAppLaunch = false,
+        keyCode = KeyEvent.KEYCODE_DPAD_RIGHT
+    ),
+    NAV_SELECT(
+        code = "nav_select",
+        displayName = "OK",
+        subtitle = "Botón central / aceptar",
+        samplePhrase = "Aceptar",
+        isAppLaunch = false,
+        keyCode = KeyEvent.KEYCODE_DPAD_CENTER
+    ),
+    NAV_BACK(
+        code = "nav_back",
+        displayName = "Atrás",
+        subtitle = "Regresa a la pantalla anterior",
+        samplePhrase = "Atrás",
+        isAppLaunch = false,
+        keyCode = KeyEvent.KEYCODE_BACK
+    ),
+    POWER_OFF(
+        code = "power_off",
+        displayName = "Apagar TV",
+        subtitle = "Pone el televisor en reposo",
+        samplePhrase = "Apaga el televisor",
+        isAppLaunch = false,
+        keyCode = KeyEvent.KEYCODE_SLEEP
     );
 
     companion object {

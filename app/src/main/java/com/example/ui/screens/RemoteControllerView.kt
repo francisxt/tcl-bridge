@@ -251,6 +251,11 @@ fun RemoteControllerView(
                         )
                     }
 
+                    // Cruceta de navegación + Atrás + Apagar
+                    RemoteDpad(onAction = triggerWithHaptic)
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
                     // Row 2: Sculpted Vertical Volume Rocker + Large Playback Pad
                     Row(
                         modifier = Modifier.fillMaxWidth(),

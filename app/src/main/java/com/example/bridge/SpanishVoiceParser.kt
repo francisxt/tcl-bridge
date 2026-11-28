@@ -67,11 +67,19 @@ object SpanishVoiceParser {
             containsAny(normalized, "ajuste", "configuracion", "settings") -> TvAction.OPEN_SETTINGS
             containsAny(normalized, "sube", "subir", "mas volumen", "aumenta", "volume up") -> TvAction.VOLUME_UP
             containsAny(normalized, "baja", "bajar", "menos volumen", "reduce", "volume down") -> TvAction.VOLUME_DOWN
-            containsAny(normalized, "silencia", "silenciar", "silencio", "mute", "calla") -> TvAction.VOLUME_MUTE
+            containsAny(normalized, "silencia", "silenciar", "silencio", "mute", "calla", "sonido") -> TvAction.VOLUME_MUTE
             containsAny(normalized, "siguiente", "adelanta", "proxima", "next") -> TvAction.MEDIA_NEXT
-            containsAny(normalized, "anterior", "atras", "previa", "previous") -> TvAction.MEDIA_PREVIOUS
+            containsAny(normalized, "apaga", "apagar", "apagado", "power off", "turn off") -> TvAction.POWER_OFF
+            containsAny(normalized, "anterior", "previa", "previous") -> TvAction.MEDIA_PREVIOUS
             containsAny(normalized, "pausa", "pausar", "reproduce", "reproducir", "reanuda", "play", "pause") -> TvAction.MEDIA_PLAY_PAUSE
             containsAny(normalized, "inicio", "pantalla principal", "menu principal", "home") -> TvAction.GO_HOME
+            containsAny(normalized, "atras", "regresa", "volver", "vuelve") -> TvAction.NAV_BACK
+            containsAny(normalized, "arriba") -> TvAction.NAV_UP
+            containsAny(normalized, "abajo") -> TvAction.NAV_DOWN
+            containsAny(normalized, "izquierda") -> TvAction.NAV_LEFT
+            containsAny(normalized, "derecha") -> TvAction.NAV_RIGHT
+            normalized in setOf("ok", "okay", "aceptar", "acepta", "enter", "entrar", "selecciona", "seleccionar") ->
+                TvAction.NAV_SELECT
             else -> null
         } ?: return null
 
