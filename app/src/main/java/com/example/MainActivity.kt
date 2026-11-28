@@ -95,6 +95,8 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.example.ui.tv.tvFocusHighlight
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 private enum class BridgeTab(
     val routeId: String,
@@ -182,6 +184,18 @@ private fun openOverlayPermissionSettings(context: Context) {
                 Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }
+    }
+}
+
+private fun openAccessibilitySettings(context: Context) {
+    try {
+        context.startActivity(
+            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    } catch (_: Exception) {
+        context.startActivity(
+            Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
     }
 }
 
@@ -307,7 +321,7 @@ private fun AuthenticatedBridgeApp(user: FirebaseUser) {
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = { selectedTab = tab },
-                                modifier = Modifier.testTag("nav_tab_${tab.routeId}"),
+                                modifier = Modifier.tvFocusHighlight(RoundedCornerShape(16.dp)).testTag("nav_tab_${tab.routeId}"),
                                 icon = {
                                     TabIcon(
                                         tab = tab,
@@ -333,6 +347,15 @@ private fun AuthenticatedBridgeApp(user: FirebaseUser) {
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    // Margen seguro de TV (overscan): evita que el menú y los bordes
+                    // de foco queden cortados en los bordes del televisor.
+                    .then(
+                        if (uiState.isAndroidTv) {
+                            Modifier.padding(horizontal = 32.dp, vertical = 16.dp)
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 if (isWideLayout) {
                     NavigationRail(
@@ -344,7 +367,7 @@ private fun AuthenticatedBridgeApp(user: FirebaseUser) {
                             NavigationRailItem(
                                 selected = selected,
                                 onClick = { selectedTab = tab },
-                                modifier = Modifier.testTag("nav_rail_${tab.routeId}"),
+                                modifier = Modifier.tvFocusHighlight(RoundedCornerShape(16.dp)).testTag("nav_rail_${tab.routeId}"),
                                 icon = {
                                     TabIcon(
                                         tab = tab,
@@ -386,6 +409,7 @@ private fun AuthenticatedBridgeApp(user: FirebaseUser) {
                             onToggleCloudListener = viewModel::toggleCloudListener,
                             onSelectDeviceRole = viewModel::setDeviceRole,
                             onRequestOverlayPermission = { openOverlayPermissionSettings(context) },
+                            onRequestAccessibilityService = { openAccessibilitySettings(context) },
                             onRequestNotificationPermission = {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                     notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)

@@ -67,6 +67,8 @@ import com.google.firebase.Timestamp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.example.ui.tv.tvFocusHighlight
+import com.example.ui.tv.TvPillShape
 
 private data class UnifiedHistoryItem(
     val key: String,
@@ -214,7 +216,7 @@ fun HistoryScreen(
                 if (merged.isNotEmpty()) {
                     TextButton(
                         onClick = onClearAllLogs,
-                        modifier = Modifier.testTag("clear_history_button")
+                        modifier = Modifier.tvFocusHighlight(TvPillShape).testTag("clear_history_button")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.DeleteOutline,
@@ -327,7 +329,7 @@ private fun EmptyHistoryCard(
             Spacer(modifier = Modifier.height(4.dp))
             Button(
                 onClick = onRunSampleTest,
-                modifier = Modifier
+                modifier = Modifier.tvFocusHighlight(TvPillShape)
                     .height(48.dp)
                     .testTag("history_run_sample_button"),
                 colors = ButtonDefaults.buttonColors(

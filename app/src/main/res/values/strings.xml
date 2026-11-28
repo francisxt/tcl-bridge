@@ -27,4 +27,7 @@
     <string name="cd_toggle_token">Mostrar u ocultar token</string>
     <string name="cd_regenerate_token">Regenerar token de seguridad</string>
     <string name="cd_send_command">Enviar comando</string>
+    <string name="accessibility_service_label">TCL Voice Bridge (comandos de Alexa)</string>
+    <string name="accessibility_service_summary">Permite ejecutar comandos de Alexa aunque otra app esté abierta</string>
+    <string name="accessibility_service_description">TCL Voice Bridge usa este servicio solo para abrir apps (YouTube, Netflix, etc.) e ir a Inicio cuando recibe un comando de voz de Alexa, incluso si la app no está en primer plano. No lee el contenido de la pantalla ni lo que escribes.</string>
 </resources>

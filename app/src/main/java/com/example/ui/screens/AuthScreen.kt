@@ -65,6 +65,8 @@ import com.example.ui.theme.ObsidianBackground
 import com.example.ui.theme.SignalEmerald
 import com.example.ui.theme.TclCoral
 import com.example.ui.theme.TclCoralContainer
+import com.example.ui.tv.tvFocusHighlight
+import com.example.ui.tv.TvPillShape
 
 @Composable
 fun AuthScreen(
@@ -254,7 +256,7 @@ fun AuthScreen(
                     )
                 },
                 enabled = !isLoading && !isCheckingAutoSignIn,
-                modifier = Modifier
+                modifier = Modifier.tvFocusHighlight(TvPillShape)
                     .fillMaxWidth()
                     .height(54.dp)
                     .testTag("google_sign_in_button"),

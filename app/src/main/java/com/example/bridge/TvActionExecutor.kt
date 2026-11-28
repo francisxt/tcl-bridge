@@ -1,5 +1,6 @@
 package com.example.bridge
 
+import android.accessibilityservice.AccessibilityService
 import android.app.UiModeManager
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -150,6 +151,14 @@ class TvActionExecutor(private val context: Context) {
     }
 
     private fun goToHomeScreen(): CommandExecutionResult {
+        if (TvBridgeAccessibilityService.performGlobal(AccessibilityService.GLOBAL_ACTION_HOME)) {
+            return CommandExecutionResult(
+                success = true,
+                status = CommandLogStatus.SUCCESS,
+                message = "Pantalla principal del TV abierta",
+                action = TvAction.GO_HOME
+            )
+        }
         val intent = Intent(Intent.ACTION_MAIN).apply {
             addCategory(Intent.CATEGORY_HOME)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -235,8 +244,11 @@ class TvActionExecutor(private val context: Context) {
         successMessage: String,
         query: String? = null
     ): CommandExecutionResult {
+        // Si el servicio de accesibilidad está conectado, se lanza desde su contexto:
+        // el sistema lo tiene enlazado y Android permite abrir actividades desde segundo plano.
+        val launcher: Context = TvBridgeAccessibilityService.instance ?: context
         return try {
-            context.startActivity(intent)
+            launcher.startActivity(intent)
             CommandExecutionResult(
                 success = true,
                 status = CommandLogStatus.SUCCESS,

@@ -105,6 +105,8 @@ import com.example.ui.theme.SignalEmerald
 import com.example.ui.theme.SignalEmeraldContainer
 import com.example.ui.theme.TclCoral
 import com.example.ui.theme.TclCoralContainer
+import com.example.ui.tv.tvFocusHighlight
+import com.example.ui.tv.TvPillShape
 
 @Composable
 fun ControlScreen(
@@ -117,6 +119,7 @@ fun ControlScreen(
     onToggleCloudListener: (Boolean) -> Unit,
     onSelectDeviceRole: (DeviceRole) -> Unit,
     onRequestOverlayPermission: () -> Unit,
+    onRequestAccessibilityService: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     onRefreshNetwork: () -> Unit,
     onVoiceInputChanged: (String) -> Unit,
@@ -173,10 +176,16 @@ fun ControlScreen(
             BackgroundReadinessCard(
                 isServiceRunning = uiState.isBackgroundServiceRunning,
                 hasOverlayPermission = uiState.hasOverlayPermission,
+                hasAccessibilityService = uiState.hasAccessibilityService,
                 hasNotificationPermission = hasNotificationPermission,
                 onRequestOverlayPermission = onRequestOverlayPermission,
+                onRequestAccessibilityService = onRequestAccessibilityService,
                 onRequestNotificationPermission = onRequestNotificationPermission
             )
+        }
+
+        item {
+            AppUpdateCard()
         }
 
         item {
@@ -232,11 +241,16 @@ fun ControlScreen(
 private fun BackgroundReadinessCard(
     isServiceRunning: Boolean,
     hasOverlayPermission: Boolean,
+    hasAccessibilityService: Boolean,
     hasNotificationPermission: Boolean,
     onRequestOverlayPermission: () -> Unit,
+    onRequestAccessibilityService: () -> Unit,
     onRequestNotificationPermission: () -> Unit
 ) {
-    val allReady = isServiceRunning && hasOverlayPermission && hasNotificationPermission
+    // Cualquiera de los dos (accesibilidad u overlay) exime a la app del bloqueo
+    // de Android para abrir actividades desde segundo plano.
+    val canLaunchFromBackground = hasAccessibilityService || hasOverlayPermission
+    val allReady = isServiceRunning && canLaunchFromBackground && hasNotificationPermission
     val borderColor = if (allReady) SignalEmerald.copy(alpha = 0.45f) else AmberWarm.copy(alpha = 0.55f)
 
     Card(
@@ -283,7 +297,7 @@ private fun BackgroundReadinessCard(
                         text = if (allReady) {
                             "El servicio seguirá ejecutando comandos de Alexa aunque YouTube o Netflix estén abiertos."
                         } else {
-                            "Android bloquea abrir otras apps desde segundo plano hasta activar \"Mostrar sobre otras apps\"."
+                            "Android bloquea abrir otras apps desde segundo plano. Activa el servicio de accesibilidad \"TCL Voice Bridge\" (recomendado en Google TV) o \"Mostrar sobre otras apps\"."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -291,7 +305,55 @@ private fun BackgroundReadinessCard(
                 }
             }
 
-            // Overlay permission row (required by Android 10+ BAL to launch apps from background)
+            // Accessibility service row (recommended on Google TV: system-bound service is BAL-exempt)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = if (hasAccessibilityService) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                        contentDescription = null,
+                        tint = if (hasAccessibilityService) SignalEmerald else AmberWarm,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = if (hasAccessibilityService) {
+                            "Servicio de accesibilidad: Activado"
+                        } else {
+                            "Servicio de accesibilidad: Pendiente"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                if (!hasAccessibilityService) {
+                    FilledTonalButton(
+                        onClick = onRequestAccessibilityService,
+                        modifier = Modifier.tvFocusHighlight(TvPillShape)
+                            .height(40.dp)
+                            .testTag("grant_accessibility_button"),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = AmberWarm,
+                            contentColor = ObsidianBackground
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+                    ) {
+                        Text(
+                            text = "Activar",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+            }
+
+            // Overlay permission row (alternative BAL exemption; often unavailable on Google TV)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -305,24 +367,32 @@ private fun BackgroundReadinessCard(
                     Icon(
                         imageVector = if (hasOverlayPermission) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
                         contentDescription = null,
-                        tint = if (hasOverlayPermission) SignalEmerald else AmberWarm,
+                        tint = when {
+                            hasOverlayPermission -> SignalEmerald
+                            hasAccessibilityService -> MaterialTheme.colorScheme.onSurfaceVariant
+                            else -> AmberWarm
+                        },
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = if (hasOverlayPermission) {
                             "Mostrar sobre otras apps: Activado"
                         } else {
-                            "Mostrar sobre otras apps: Pendiente"
+                            if (hasAccessibilityService) {
+                                "Mostrar sobre otras apps: No necesario"
+                            } else {
+                                "Mostrar sobre otras apps: Pendiente (alternativa)"
+                            }
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
-                if (!hasOverlayPermission) {
+                if (!hasOverlayPermission && !hasAccessibilityService) {
                     FilledTonalButton(
                         onClick = onRequestOverlayPermission,
-                        modifier = Modifier
+                        modifier = Modifier.tvFocusHighlight(TvPillShape)
                             .height(40.dp)
                             .testTag("grant_overlay_permission_button"),
                         colors = ButtonDefaults.filledTonalButtonColors(
@@ -366,7 +436,7 @@ private fun BackgroundReadinessCard(
 
                     FilledTonalButton(
                         onClick = onRequestNotificationPermission,
-                        modifier = Modifier
+                        modifier = Modifier.tvFocusHighlight(TvPillShape)
                             .height(40.dp)
                             .testTag("grant_notification_permission_button"),
                         colors = ButtonDefaults.filledTonalButtonColors(
@@ -496,7 +566,7 @@ private fun HeroCloudBridgeCard(
 
                     IconButton(
                         onClick = onRefreshNetwork,
-                        modifier = Modifier
+                        modifier = Modifier.tvFocusHighlight(TvPillShape)
                             .minimumInteractiveComponentSize()
                             .testTag("refresh_network_button")
                     ) {
@@ -546,6 +616,8 @@ private fun HeroCloudBridgeCard(
                     border = BorderStroke(1.dp, AlexaCyan.copy(alpha = 0.32f)),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .tvFocusHighlight(MaterialTheme.shapes.small)
+                        .clip(MaterialTheme.shapes.small)
                         .clickable(onClick = onNavigateToAlexaSetup)
                         .testTag("cloud_path_banner_chip")
                 ) {
@@ -586,7 +658,7 @@ private fun HeroCloudBridgeCard(
                     Button(
                         onClick = onQuickTestYoutube,
                         enabled = !uiState.isSendingCommand,
-                        modifier = Modifier
+                        modifier = Modifier.tvFocusHighlight(TvPillShape)
                             .weight(1f)
                             .height(48.dp)
                             .testTag("test_open_youtube_button"),
@@ -618,7 +690,7 @@ private fun HeroCloudBridgeCard(
 
                     OutlinedButton(
                         onClick = { onToggleCloudListener(!uiState.cloudListenerEnabled) },
-                        modifier = Modifier
+                        modifier = Modifier.tvFocusHighlight(TvPillShape)
                             .height(48.dp)
                             .testTag("toggle_cloud_listener_button"),
                         border = BorderStroke(
@@ -716,6 +788,7 @@ private fun RoleOptionTile(
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.dp, borderColor),
         modifier = modifier
+            .tvFocusHighlight(MaterialTheme.shapes.medium)
             .clip(MaterialTheme.shapes.medium)
             .clickable(onClick = onClick)
             .minimumInteractiveComponentSize()
@@ -876,6 +949,7 @@ private fun AlexaVoiceSimulatorCard(
                         shape = CircleShape,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
                         modifier = Modifier
+                            .tvFocusHighlight(CircleShape)
                             .clip(CircleShape)
                             .clickable(enabled = !isSending) { onSendPhrase(phrase) }
                             .testTag("sample_phrase_chip_$index")
@@ -992,6 +1066,7 @@ private fun MediaControlTile(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
             .height(60.dp)
+            .tvFocusHighlight(RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .minimumInteractiveComponentSize()
@@ -1088,6 +1163,7 @@ private fun TvAppActionCard(
 
     Card(
         modifier = modifier
+            .tvFocusHighlight(MaterialTheme.shapes.large)
             .clip(MaterialTheme.shapes.large)
             .clickable(onClick = onClick)
             .testTag("tv_action_card_${availability.action.code}"),

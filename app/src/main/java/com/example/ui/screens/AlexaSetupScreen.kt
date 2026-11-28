@@ -73,6 +73,8 @@ import com.example.ui.theme.ObsidianBackground
 import com.example.ui.theme.SignalEmerald
 import com.example.ui.theme.SignalEmeraldContainer
 import com.example.ui.theme.TclCoral
+import com.example.ui.tv.tvFocusHighlight
+import com.example.ui.tv.TvPillShape
 
 @Composable
 fun AlexaSetupScreen(
@@ -303,7 +305,7 @@ await db.collection("users")
 
                     OutlinedButton(
                         onClick = onSignOut,
-                        modifier = Modifier
+                        modifier = Modifier.tvFocusHighlight(TvPillShape)
                             .height(48.dp)
                             .testTag("sign_out_button"),
                         border = BorderStroke(1.dp, TclCoral.copy(alpha = 0.6f)),
@@ -354,7 +356,7 @@ await db.collection("users")
                         }
                         OutlinedButton(
                             onClick = onToggleLocalServer,
-                            modifier = Modifier
+                            modifier = Modifier.tvFocusHighlight(TvPillShape)
                                 .height(44.dp)
                                 .testTag("toggle_server_button"),
                             border = BorderStroke(
@@ -410,7 +412,7 @@ await db.collection("users")
                             Row {
                                 IconButton(
                                     onClick = { showToken = !showToken },
-                                    modifier = Modifier
+                                    modifier = Modifier.tvFocusHighlight(TvPillShape)
                                         .minimumInteractiveComponentSize()
                                         .testTag("toggle_token_visibility_button")
                                 ) {
@@ -425,7 +427,7 @@ await db.collection("users")
                                         clipboard.setText(AnnotatedString(uiState.authToken))
                                         onCopied("Token local copiado")
                                     },
-                                    modifier = Modifier
+                                    modifier = Modifier.tvFocusHighlight(TvPillShape)
                                         .minimumInteractiveComponentSize()
                                         .testTag("copy_token_button")
                                 ) {
@@ -437,7 +439,7 @@ await db.collection("users")
                                 }
                                 IconButton(
                                     onClick = onRegenerateToken,
-                                    modifier = Modifier
+                                    modifier = Modifier.tvFocusHighlight(TvPillShape)
                                         .minimumInteractiveComponentSize()
                                         .testTag("regenerate_token_button")
                                 ) {
@@ -495,7 +497,7 @@ await db.collection("users")
 
                         Button(
                             onClick = { onSavePort(portInput) },
-                            modifier = Modifier
+                            modifier = Modifier.tvFocusHighlight(TvPillShape)
                                 .height(52.dp)
                                 .testTag("save_port_button"),
                             colors = ButtonDefaults.buttonColors(
@@ -651,7 +653,7 @@ private fun CopyableCodeBox(
             )
             IconButton(
                 onClick = onCopy,
-                modifier = Modifier
+                modifier = Modifier.tvFocusHighlight(TvPillShape)
                     .minimumInteractiveComponentSize()
                     .testTag(copyTag)
             ) {
@@ -713,7 +715,7 @@ private fun SettingSwitchRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            modifier = Modifier.testTag(tag),
+            modifier = Modifier.tvFocusHighlight(TvPillShape).testTag(tag),
             colors = SwitchDefaults.colors(
                 checkedThumbColor = ObsidianBackground,
                 checkedTrackColor = AlexaCyan

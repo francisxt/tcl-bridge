@@ -14,6 +14,7 @@ import com.example.bridge.ServerStatus
 import com.example.bridge.SpanishVoiceParser
 import com.example.bridge.TvAction
 import com.example.bridge.TvActionExecutor
+import com.example.bridge.TvBridgeAccessibilityService
 import com.example.data.BridgeSettings
 import com.example.data.BridgeSettingsRepository
 import com.example.data.CloudBridgeRepository
@@ -51,6 +52,7 @@ data class BridgeUiState(
     val cloudListenerEnabled: Boolean = true,
     val isBackgroundServiceRunning: Boolean = false,
     val hasOverlayPermission: Boolean = false,
+    val hasAccessibilityService: Boolean = false,
     val serverStatus: ServerStatus = ServerStatus.Stopped,
     val localIp: String = "127.0.0.1",
     val port: Int = BridgeSettings.DEFAULT_PORT,
@@ -94,7 +96,8 @@ class BridgeViewModel(
             firestoreDatabaseId = firestoreDatabaseId,
             deviceName = deviceName,
             isAndroidTv = actionExecutor.isAndroidTvDevice(),
-            hasOverlayPermission = Settings.canDrawOverlays(appContext)
+            hasOverlayPermission = Settings.canDrawOverlays(appContext),
+            hasAccessibilityService = TvBridgeAccessibilityService.isEnabledInSettings(appContext)
         )
     )
     val uiState: StateFlow<BridgeUiState> = _uiState.asStateFlow()
@@ -171,7 +174,8 @@ class BridgeViewModel(
                     deviceRole = resolvedRole,
                     isAndroidTv = isTv,
                     appAvailability = apps,
-                    hasOverlayPermission = Settings.canDrawOverlays(appContext)
+                    hasOverlayPermission = Settings.canDrawOverlays(appContext),
+                    hasAccessibilityService = TvBridgeAccessibilityService.isEnabledInSettings(appContext)
                 )
             }
 
@@ -228,7 +232,8 @@ class BridgeViewModel(
                 current.copy(
                     localIp = ip,
                     appAvailability = apps,
-                    hasOverlayPermission = canDrawOverlays
+                    hasOverlayPermission = canDrawOverlays,
+                    hasAccessibilityService = TvBridgeAccessibilityService.isEnabledInSettings(appContext)
                 )
             }
         }
@@ -243,6 +248,7 @@ class BridgeViewModel(
                     localIp = ip,
                     appAvailability = apps,
                     hasOverlayPermission = Settings.canDrawOverlays(appContext),
+                    hasAccessibilityService = TvBridgeAccessibilityService.isEnabledInSettings(appContext),
                     snackbarMessage = "Red Wi-Fi, permisos y apps actualizadas"
                 )
             }

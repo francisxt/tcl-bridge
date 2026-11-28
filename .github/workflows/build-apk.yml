@@ -5,9 +5,18 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write   # necesario para crear el GitHub Release
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      # Repo donde la app buscará actualizaciones. Por defecto, este mismo repo.
+      # Si usas un repo público aparte solo para releases, define la variable
+      # de Actions UPDATE_REPO (Settings -> Secrets and variables -> Actions -> Variables).
+      UPDATE_REPO: ${{ vars.UPDATE_REPO || github.repository }}
 
     steps:
       - name: Checkout repository
@@ -43,6 +52,8 @@ jobs:
             echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > debug.keystore
             echo "Keystore restored from GitHub Secret DEBUG_KEYSTORE_BASE64"
           elif [ ! -f debug.keystore ]; then
+            echo "EPHEMERAL_KEYSTORE=true" >> "$GITHUB_ENV"
+            echo "::warning::Keystore temporal: este APK NO se publicará como Release porque no podría instalarse encima de la versión anterior (firma distinta). Configura el secret DEBUG_KEYSTORE_BASE64."
             keytool -genkeypair -v \
               -keystore debug.keystore \
               -storepass android \
@@ -83,3 +94,25 @@ jobs:
           name: TCL-Voice-Bridge-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
+
+      - name: Publish GitHub Release (para la actualización desde la app)
+        if: env.EPHEMERAL_KEYSTORE != 'true' && github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0.${VERSION_CODE}"
+          APK="tcl-voice-bridge-${TAG}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$APK"
+          NOTES="Build #${VERSION_CODE} desde ${GITHUB_SHA::7}: $(git log -1 --pretty=%s)"
+          TARGET_ARGS=()
+          # --target solo aplica si el release va en este mismo repo (el commit existe ahí)
+          if [ "$UPDATE_REPO" = "$GITHUB_REPOSITORY" ]; then
+            TARGET_ARGS=(--target "$GITHUB_SHA")
+          fi
+          gh release create "$TAG" "$APK" \
+            --repo "$UPDATE_REPO" \
+            "${TARGET_ARGS[@]}" \
+            --title "TCL Voice Bridge ${TAG}" \
+            --notes "$NOTES" \
+            --latest
+          echo "### Release publicado: ${TAG} en ${UPDATE_REPO}" >> "$GITHUB_STEP_SUMMARY"

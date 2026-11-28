@@ -80,6 +80,7 @@ import com.example.ui.theme.SignalEmerald
 import com.example.ui.theme.SignalEmeraldContainer
 import com.example.ui.theme.TclCoral
 import com.example.ui.theme.TclCoralContainer
+import com.example.ui.tv.tvFocusHighlight
 
 @Composable
 fun RemoteControllerView(
@@ -258,6 +259,7 @@ fun RemoteControllerView(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(68.dp)
+                                        .tvFocusHighlight(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                                         .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                                         .clickable { triggerWithHaptic(TvAction.VOLUME_UP) }
                                         .testTag("remote_action_vol_up"),
@@ -308,6 +310,7 @@ fun RemoteControllerView(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(68.dp)
+                                        .tvFocusHighlight(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
                                         .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
                                         .clickable { triggerWithHaptic(TvAction.VOLUME_DOWN) }
                                         .testTag("remote_action_vol_down"),
@@ -346,6 +349,7 @@ fun RemoteControllerView(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(70.dp)
+                                    .tvFocusHighlight(RoundedCornerShape(22.dp))
                                     .clip(RoundedCornerShape(22.dp))
                                     .clickable { triggerWithHaptic(TvAction.MEDIA_PLAY_PAUSE) }
                                     .testTag("remote_action_play_pause")
@@ -577,6 +581,7 @@ private fun CompactRoleSegment(
         border = if (selected) BorderStroke(1.dp, AlexaCyan) else null,
         modifier = modifier
             .height(48.dp)
+            .tvFocusHighlight(RoundedCornerShape(12.dp))
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .testTag(tag)
@@ -619,6 +624,7 @@ private fun RemoteUtilityButton(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)),
         modifier = modifier
             .height(58.dp)
+            .tvFocusHighlight(RoundedCornerShape(18.dp))
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
             .minimumInteractiveComponentSize()
@@ -661,6 +667,7 @@ private fun RemoteTransportButton(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)),
         modifier = modifier
             .height(68.dp)
+            .tvFocusHighlight(RoundedCornerShape(20.dp))
             .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
             .minimumInteractiveComponentSize()
@@ -703,6 +710,7 @@ private fun RemoteAppLaunchTile(
         border = BorderStroke(1.dp, accent.copy(alpha = 0.42f)),
         modifier = modifier
             .height(54.dp)
+            .tvFocusHighlight(RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .minimumInteractiveComponentSize()

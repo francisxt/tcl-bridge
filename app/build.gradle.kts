@@ -16,8 +16,15 @@ android {
     applicationId = "com.aistudio.tclvoicebridge.xrmkqv"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    // En GitHub Actions VERSION_CODE = número de ejecución del workflow, así cada build
+    // tiene una versión mayor y la app puede detectar el Release más nuevo.
+    val ciVersionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
+    versionCode = ciVersionCode
+    versionName = "1.0.$ciVersionCode"
+
+    // Repositorio (owner/nombre) donde la app busca el último Release.
+    val updateRepo = System.getenv("UPDATE_REPO")?.takeIf { it.isNotBlank() } ?: "francisxt/tcl-bridge"
+    buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

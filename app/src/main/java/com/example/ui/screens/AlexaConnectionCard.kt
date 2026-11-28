@@ -60,6 +60,8 @@ import com.example.ui.theme.TclCoralContainer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.example.ui.tv.tvFocusHighlight
+import com.example.ui.tv.TvPillShape
 
 enum class AlexaConnectionState {
     CONNECTED,
@@ -332,7 +334,7 @@ fun AlexaConnectionStatusCard(
                 ) {
                     FilledTonalButton(
                         onClick = onOpenAlexaSetup,
-                        modifier = Modifier
+                        modifier = Modifier.tvFocusHighlight(TvPillShape)
                             .height(44.dp)
                             .testTag("alexa_status_open_setup_button"),
                         colors = ButtonDefaults.filledTonalButtonColors(
@@ -385,6 +387,7 @@ fun CompactAlexaStatusChip(
         shape = CircleShape,
         border = BorderStroke(1.dp, dotColor.copy(alpha = 0.5f)),
         modifier = modifier
+            .tvFocusHighlight(CircleShape)
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .testTag("compact_alexa_status_chip")
