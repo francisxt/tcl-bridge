@@ -21,6 +21,7 @@ import com.example.data.CloudBridgeRepository
 import com.example.data.CloudTvCommand
 import com.example.data.CloudTvDevice
 import com.example.data.DeviceRole
+import com.example.data.TvInstalledApp
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +54,8 @@ data class BridgeUiState(
     val isBackgroundServiceRunning: Boolean = false,
     val hasOverlayPermission: Boolean = false,
     val hasAccessibilityService: Boolean = false,
+    /** Apps fijadas en el control remoto (paquetes, en orden). null = usar las predeterminadas. */
+    val pinnedApps: List<String>? = null,
     val serverStatus: ServerStatus = ServerStatus.Stopped,
     val localIp: String = "127.0.0.1",
     val port: Int = BridgeSettings.DEFAULT_PORT,
@@ -197,6 +200,7 @@ class BridgeViewModel(
                         autoStart = settings.autoStart,
                         allowQueryToken = settings.allowQueryToken,
                         deviceId = settings.deviceId.ifBlank { it.deviceId },
+                        pinnedApps = settings.pinnedApps,
                         deviceRole = if (settings.preferredRole.isNotBlank()) {
                             DeviceRole.fromRaw(settings.preferredRole)
                         } else {
@@ -306,7 +310,34 @@ class BridgeViewModel(
         }
     }
 
-    fun sendCloudCommand(customPhrase: String? = null, explicitAction: TvAction? = null) {
+    /** Abre en el TV cualquier app instalada (desde la lista de apps del control remoto). */
+    fun openTvApp(app: TvInstalledApp) {
+        sendCloudCommand(
+            customPhrase = "Abre ${app.label.take(60)}",
+            explicitAction = TvAction.OPEN_APP,
+            explicitQuery = app.packageName
+        )
+    }
+
+    /**
+     * Fija o quita una app del control remoto. [currentPins] es la lista que se ve en pantalla
+     * (las predeterminadas si el usuario nunca personalizó).
+     */
+    fun togglePinnedApp(packageName: String, currentPins: List<String>) {
+        val updated = if (packageName in currentPins) {
+            currentPins - packageName
+        } else {
+            currentPins + packageName
+        }
+        _uiState.update { it.copy(pinnedApps = updated) }
+        viewModelScope.launch { settingsRepository.updatePinnedApps(updated) }
+    }
+
+    fun sendCloudCommand(
+        customPhrase: String? = null,
+        explicitAction: TvAction? = null,
+        explicitQuery: String? = null
+    ) {
         val phrase = (customPhrase ?: explicitAction?.samplePhrase ?: _uiState.value.voiceInput).trim()
         if (phrase.isBlank()) {
             _uiState.update { it.copy(snackbarMessage = "Escribe una frase como \"abre youtube\"") }
@@ -315,7 +346,8 @@ class BridgeViewModel(
 
         val parsed = SpanishVoiceParser.parse(
             actionCode = explicitAction?.code,
-            phrase = phrase
+            phrase = phrase,
+            query = explicitQuery
         )
 
         viewModelScope.launch {

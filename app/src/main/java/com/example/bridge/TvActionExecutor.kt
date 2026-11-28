@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.KeyEvent
+import com.example.data.TvInstalledApp
 
 class TvActionExecutor(private val context: Context) {
 
@@ -66,6 +67,8 @@ class TvActionExecutor(private val context: Context) {
             TvAction.MEDIA_NEXT -> dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT, "Siguiente elemento enviado")
             TvAction.MEDIA_PREVIOUS -> dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS, "Elemento anterior enviado")
             TvAction.GO_HOME -> goToHomeScreen()
+            TvAction.OPEN_BRIDGE_APP -> bringBridgeAppToFront()
+            TvAction.OPEN_APP -> openInstalledApp(command.query)
         }
     }
 
@@ -147,6 +150,75 @@ class TvActionExecutor(private val context: Context) {
             intent = intent,
             action = TvAction.OPEN_SETTINGS,
             successMessage = "Ajustes del televisor abiertos"
+        )
+    }
+
+    /** Abre una app instalada por nombre de paquete (enviado desde el control remoto). */
+    private fun openInstalledApp(packageName: String?): CommandExecutionResult {
+        val pkg = packageName?.trim().orEmpty()
+        if (!PACKAGE_NAME_REGEX.matches(pkg)) {
+            return CommandExecutionResult(
+                success = false,
+                status = CommandLogStatus.ERROR,
+                message = "Nombre de app inválido",
+                action = TvAction.OPEN_APP
+            )
+        }
+        val intent = resolveLaunchIntent(pkg)
+            ?: return CommandExecutionResult(
+                success = false,
+                status = CommandLogStatus.NOT_INSTALLED,
+                message = "La app $pkg no está instalada en el TV",
+                action = TvAction.OPEN_APP,
+                query = pkg
+            )
+        val label = try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+        } catch (_: PackageManager.NameNotFoundException) {
+            pkg
+        }
+        return startActivitySafely(
+            intent = intent,
+            action = TvAction.OPEN_APP,
+            successMessage = "$label abierto correctamente",
+            query = pkg
+        )
+    }
+
+    /** Lista las apps que se pueden abrir en el TV (para el control remoto del teléfono). */
+    fun listLaunchableApps(): List<TvInstalledApp> {
+        val categories = listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)
+        val byPackage = linkedMapOf<String, TvInstalledApp>()
+        for (category in categories) {
+            val query = Intent(Intent.ACTION_MAIN).addCategory(category)
+            val activities = try {
+                packageManager.queryIntentActivities(query, 0)
+            } catch (_: Exception) {
+                emptyList()
+            }
+            for (info in activities) {
+                val pkg = info.activityInfo?.packageName ?: continue
+                if (pkg == context.packageName || byPackage.containsKey(pkg)) continue
+                val label = info.loadLabel(packageManager)?.toString()?.trim().orEmpty().ifBlank { pkg }
+                byPackage[pkg] = TvInstalledApp(packageName = pkg, label = label.take(60))
+            }
+        }
+        return byPackage.values.sortedBy { it.label.lowercase() }
+    }
+
+    /** Trae TCL Voice Bridge al frente en el TV (reutiliza la tarea si ya existe). */
+    private fun bringBridgeAppToFront(): CommandExecutionResult {
+        val intent = resolveLaunchIntent(context.packageName)
+            ?: return CommandExecutionResult(
+                success = false,
+                status = CommandLogStatus.ERROR,
+                message = "No se encontró la pantalla principal de TCL Voice Bridge",
+                action = TvAction.OPEN_BRIDGE_APP
+            )
+        return startActivitySafely(
+            intent = intent,
+            action = TvAction.OPEN_BRIDGE_APP,
+            successMessage = "TCL Voice Bridge abierto en el TV"
         )
     }
 
@@ -273,5 +345,9 @@ class TvActionExecutor(private val context: Context) {
                 query = query
             )
         }
+    }
+
+    companion object {
+        private val PACKAGE_NAME_REGEX = Regex("""^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$""")
     }
 }

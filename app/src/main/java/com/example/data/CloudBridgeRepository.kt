@@ -276,6 +276,36 @@ class CloudBridgeRepository(
         }
     }
 
+    /** Publica la lista de apps abribles del TV para que el control remoto las muestre. */
+    suspend fun updateInstalledApps(
+        userId: String,
+        deviceId: String,
+        apps: List<TvInstalledApp>
+    ): Result<Unit> {
+        val sanitizedId = sanitizeDeviceId(deviceId)
+        return try {
+            val uid = requireUserId(userId)
+            val payload = apps.take(MAX_INSTALLED_APPS).map {
+                mapOf("packageName" to it.packageName.take(150), "label" to it.label.take(60))
+            }
+            db.collection("users")
+                .document(uid)
+                .collection("tv_devices")
+                .document(sanitizedId)
+                .update(
+                    mapOf(
+                        "installedApps" to payload,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     /**
      * Guarda el token FCM del TV para que la Cloud Function pueda despertarlo con un push.
      * Requiere que el documento del dispositivo ya exista (lo crea el heartbeat).
@@ -308,6 +338,8 @@ class CloudBridgeRepository(
     }
 
     companion object {
+        /** Debe coincidir con el límite de firestore.rules. */
+        const val MAX_INSTALLED_APPS = 200
         private val ALLOWED_SOURCES = setOf(
             "alexa_cloud",
             "remote_app",

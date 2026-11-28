@@ -93,6 +93,7 @@ import com.example.bridge.AppAvailability
 import com.example.bridge.TvAction
 import com.example.data.CloudTvDevice
 import com.example.data.DeviceRole
+import com.example.data.TvInstalledApp
 import com.example.ui.BridgeUiState
 import com.example.ui.CloudStreamState
 import com.example.ui.theme.AlexaCyan
@@ -126,7 +127,9 @@ fun ControlScreen(
     onSendCloudPhrase: (String?) -> Unit,
     onTriggerAction: (TvAction) -> Unit,
     onNavigateToAlexaSetup: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenTvApp: (TvInstalledApp) -> Unit = {},
+    onTogglePinnedApp: (String, List<String>) -> Unit = { _, _ -> }
 ) {
     val connectedDevices = (cloudDevicesState as? CloudStreamState.Success)?.data.orEmpty()
     val nowMillis by rememberNowMillis()
@@ -143,7 +146,11 @@ fun ControlScreen(
             onSendCloudPhrase = onSendCloudPhrase,
             onTriggerAction = onTriggerAction,
             onNavigateToAlexaSetup = onNavigateToAlexaSetup,
-            modifier = modifier
+            modifier = modifier,
+            installedApps = tvInstalledApps(connectedDevices, nowMillis),
+            pinnedApps = uiState.pinnedApps,
+            onOpenTvApp = onOpenTvApp,
+            onTogglePinnedApp = onTogglePinnedApp
         )
         return
     }

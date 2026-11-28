@@ -25,7 +25,11 @@ object SpanishVoiceParser {
         if (explicitAction != null) {
             return ParsedCommand(
                 action = explicitAction,
-                query = if (explicitAction == TvAction.SEARCH_YOUTUBE) sanitizedQuery else null,
+                query = if (explicitAction == TvAction.SEARCH_YOUTUBE || explicitAction == TvAction.OPEN_APP) {
+                    sanitizedQuery
+                } else {
+                    null
+                },
                 rawInput = actionCode.orEmpty().trim().take(MAX_INPUT_LENGTH)
             )
         }
@@ -51,6 +55,7 @@ object SpanishVoiceParser {
         }
 
         val action = when {
+            containsAny(normalized, "puente", "voice bridge", "tcl bridge") -> TvAction.OPEN_BRIDGE_APP
             containsAny(normalized, "youtube", "you tube") -> {
                 if (!sanitizedQuery.isNullOrBlank()) TvAction.SEARCH_YOUTUBE else TvAction.OPEN_YOUTUBE
             }

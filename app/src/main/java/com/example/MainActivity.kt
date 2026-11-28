@@ -426,7 +426,9 @@ private fun AuthenticatedBridgeApp(user: FirebaseUser) {
                             onSendCloudPhrase = { phrase -> viewModel.sendCloudCommand(customPhrase = phrase) },
                             onTriggerAction = viewModel::triggerAction,
                             onNavigateToAlexaSetup = { selectedTab = BridgeTab.ALEXA_SETUP },
-                            modifier = contentModifier
+                            modifier = contentModifier,
+                            onOpenTvApp = viewModel::openTvApp,
+                            onTogglePinnedApp = viewModel::togglePinnedApp
                         )
 
                         BridgeTab.ALEXA_SETUP -> AlexaSetupScreen(

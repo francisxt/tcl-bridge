@@ -38,6 +38,15 @@
         <package android:name="com.spotify.music" />
         <!-- Twitch -->
         <package android:name="tv.twitch.android.app" />
+        <!-- Listar las apps abribles del TV para el control remoto -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <!-- Browser fallback for YouTube search -->
         <intent>
             <action android:name="android.intent.action.VIEW" />

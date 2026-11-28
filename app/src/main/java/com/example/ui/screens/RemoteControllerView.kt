@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.bridge.TvAction
 import com.example.data.DeviceRole
+import com.example.data.TvInstalledApp
 import com.example.ui.BridgeUiState
 import com.example.ui.theme.AlexaCyan
 import com.example.ui.theme.AlexaCyanContainer
@@ -93,7 +94,11 @@ fun RemoteControllerView(
     onSendCloudPhrase: (String?) -> Unit,
     onTriggerAction: (TvAction) -> Unit,
     onNavigateToAlexaSetup: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    installedApps: List<TvInstalledApp> = emptyList(),
+    pinnedApps: List<String>? = null,
+    onOpenTvApp: (TvInstalledApp) -> Unit = {},
+    onTogglePinnedApp: (String, List<String>) -> Unit = { _, _ -> }
 ) {
     val haptic = LocalHapticFeedback.current
     val triggerWithHaptic: (TvAction) -> Unit = { action ->
@@ -234,6 +239,14 @@ fun RemoteControllerView(
                             accent = MaterialTheme.colorScheme.onSurface,
                             tag = "remote_action_settings",
                             onClick = { triggerWithHaptic(TvAction.OPEN_SETTINGS) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        RemoteUtilityButton(
+                            icon = Icons.Rounded.Tv,
+                            label = "App TV",
+                            accent = SignalEmerald,
+                            tag = "remote_action_open_bridge_app",
+                            onClick = { triggerWithHaptic(TvAction.OPEN_BRIDGE_APP) },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -399,71 +412,88 @@ fun RemoteControllerView(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
-                    // Row 3: Quick Streaming Apps Launchpad (Large 2x3 touch tiles)
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            RemoteAppLaunchTile(
-                                label = "YouTube",
-                                icon = Icons.Rounded.SmartDisplay,
-                                accent = Color(0xFFFF3B5C),
-                                tag = "remote_app_youtube",
-                                onClick = { triggerWithHaptic(TvAction.OPEN_YOUTUBE) },
-                                modifier = Modifier.weight(1f)
-                            )
-                            RemoteAppLaunchTile(
-                                label = "Netflix",
-                                icon = Icons.Rounded.Movie,
-                                accent = Color(0xFFE50914),
-                                tag = "remote_app_netflix",
-                                onClick = { triggerWithHaptic(TvAction.OPEN_NETFLIX) },
-                                modifier = Modifier.weight(1f)
-                            )
+                    // Row 3: apps del TV. Si el TV ya publicó su lista, se muestran las apps
+                    // fijadas por el usuario; si no, los accesos fijos de siempre.
+                    if (installedApps.isNotEmpty()) {
+                        val effectivePins = pinnedApps ?: defaultPinnedPackages(installedApps)
+                        TvAppsLaunchpad(
+                            installedApps = installedApps,
+                            pinnedPackages = effectivePins,
+                            onOpenApp = { app ->
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenTvApp(app)
+                            },
+                            onTogglePin = { pkg -> onTogglePinnedApp(pkg, effectivePins) }
+                        )
+                    } else {
+                        TvAppsUnavailableNote()
+                        // Row 3: Quick Streaming Apps Launchpad (Large 2x3 touch tiles)
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                RemoteAppLaunchTile(
+                                    label = "YouTube",
+                                    icon = Icons.Rounded.SmartDisplay,
+                                    accent = Color(0xFFFF3B5C),
+                                    tag = "remote_app_youtube",
+                                    onClick = { triggerWithHaptic(TvAction.OPEN_YOUTUBE) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                RemoteAppLaunchTile(
+                                    label = "Netflix",
+                                    icon = Icons.Rounded.Movie,
+                                    accent = Color(0xFFE50914),
+                                    tag = "remote_app_netflix",
+                                    onClick = { triggerWithHaptic(TvAction.OPEN_NETFLIX) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                RemoteAppLaunchTile(
+                                    label = "Prime Video",
+                                    icon = Icons.Rounded.LiveTv,
+                                    accent = Color(0xFF00A8E1),
+                                    tag = "remote_app_prime",
+                                    onClick = { triggerWithHaptic(TvAction.OPEN_PRIME_VIDEO) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                RemoteAppLaunchTile(
+                                    label = "Disney+",
+                                    icon = Icons.Rounded.Tv,
+                                    accent = Color(0xFF38BDF8),
+                                    tag = "remote_app_disney",
+                                    onClick = { triggerWithHaptic(TvAction.OPEN_DISNEY) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                RemoteAppLaunchTile(
+                                    label = "Spotify",
+                                    icon = Icons.Rounded.MusicNote,
+                                    accent = Color(0xFF1DB954),
+                                    tag = "remote_app_spotify",
+                                    onClick = { triggerWithHaptic(TvAction.OPEN_SPOTIFY) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                RemoteAppLaunchTile(
+                                    label = "Twitch",
+                                    icon = Icons.Rounded.VideogameAsset,
+                                    accent = Color(0xFFA855F7),
+                                    tag = "remote_app_twitch",
+                                    onClick = { triggerWithHaptic(TvAction.OPEN_TWITCH) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            RemoteAppLaunchTile(
-                                label = "Prime Video",
-                                icon = Icons.Rounded.LiveTv,
-                                accent = Color(0xFF00A8E1),
-                                tag = "remote_app_prime",
-                                onClick = { triggerWithHaptic(TvAction.OPEN_PRIME_VIDEO) },
-                                modifier = Modifier.weight(1f)
-                            )
-                            RemoteAppLaunchTile(
-                                label = "Disney+",
-                                icon = Icons.Rounded.Tv,
-                                accent = Color(0xFF38BDF8),
-                                tag = "remote_app_disney",
-                                onClick = { triggerWithHaptic(TvAction.OPEN_DISNEY) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            RemoteAppLaunchTile(
-                                label = "Spotify",
-                                icon = Icons.Rounded.MusicNote,
-                                accent = Color(0xFF1DB954),
-                                tag = "remote_app_spotify",
-                                onClick = { triggerWithHaptic(TvAction.OPEN_SPOTIFY) },
-                                modifier = Modifier.weight(1f)
-                            )
-                            RemoteAppLaunchTile(
-                                label = "Twitch",
-                                icon = Icons.Rounded.VideogameAsset,
-                                accent = Color(0xFFA855F7),
-                                tag = "remote_app_twitch",
-                                onClick = { triggerWithHaptic(TvAction.OPEN_TWITCH) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
+
                     }
 
                     // Row 4: Compact voice/search bar right at the bottom of the remote
@@ -534,6 +564,9 @@ fun RemoteControllerView(
                     }
                 }
             }
+
+            // Buscar e instalar actualizaciones de la app desde GitHub Releases
+            AppUpdateCard()
         }
     }
 }
@@ -705,7 +738,7 @@ private fun RemoteTransportButton(
 }
 
 @Composable
-private fun RemoteAppLaunchTile(
+internal fun RemoteAppLaunchTile(
     label: String,
     icon: ImageVector,
     accent: Color,

@@ -60,7 +60,9 @@ service cloud.firestore {
              data.createdAt is timestamp &&
              data.updatedAt is timestamp &&
              // Token FCM opcional: la Cloud Function lo usa para despertar el TV con un push.
-             (!('fcmToken' in data) || (data.fcmToken is string && data.fcmToken.size() <= 4096));
+             (!('fcmToken' in data) || (data.fcmToken is string && data.fcmToken.size() <= 4096)) &&
+             // Apps abribles del TV (las publica el TV; el control remoto las muestra).
+             (!('installedApps' in data) || (data.installedApps is list && data.installedApps.size() <= 200));
     }
 
     match /users/{userId}/tv_commands/{commandId} {
@@ -101,7 +103,7 @@ service cloud.firestore {
                        isValidId(deviceId) &&
                        isValidTvDevice(incoming()) &&
                        incoming().keys().hasAll(['userId', 'deviceName', 'deviceRole', 'online', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'deviceName', 'deviceRole', 'online', 'fcmToken', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'deviceName', 'deviceRole', 'online', 'fcmToken', 'installedApps', 'createdAt', 'updatedAt']) &&
                        incoming().createdAt <= request.time &&
                        incoming().updatedAt <= request.time;
 
@@ -112,7 +114,7 @@ service cloud.firestore {
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
                        incoming().updatedAt <= request.time &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['deviceName', 'deviceRole', 'online', 'fcmToken', 'updatedAt']);
+                       incoming().diff(existing()).affectedKeys().hasOnly(['deviceName', 'deviceRole', 'online', 'fcmToken', 'installedApps', 'updatedAt']);
 
       allow delete: if isOwner(userId) && isValidId(deviceId);
     }

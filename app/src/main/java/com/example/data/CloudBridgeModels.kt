@@ -55,6 +55,8 @@ data class CloudTvDevice(
     val deviceName: String = "",
     val deviceRole: String = DeviceRole.TV_RECEIVER.value,
     val online: Boolean = false,
+    /** Apps abribles instaladas en el TV (las publica el propio TV). */
+    val installedApps: List<TvInstalledApp> = emptyList(),
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -76,3 +78,11 @@ data class CloudTvDevice(
         const val HEARTBEAT_STALE_MS = 150_000L
     }
 }
+
+/** App instalada en el TV que se puede abrir desde el control remoto. */
+@Keep
+@IgnoreExtraProperties
+data class TvInstalledApp(
+    val packageName: String = "",
+    val label: String = ""
+)

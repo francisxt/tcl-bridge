@@ -444,6 +444,17 @@ class BridgeForegroundService : Service() {
      * Si el sistema mata el proceso, el latido se detiene y el teléfono muestra
      * "TV desconectado" en vez de dejar los comandos "En cola" sin explicación.
      */
+    private suspend fun publishInstalledAppsIfChanged(uid: String, deviceId: String) {
+        val apps = withContext(Dispatchers.Main) { actionExecutor.listLaunchableApps() }
+        val signature = apps.joinToString("|") { "${it.packageName}=${it.label}" }.hashCode().toString()
+        val prefs = getSharedPreferences(FCM_PREFS, MODE_PRIVATE)
+        val key = "apps_${uid}_$deviceId"
+        if (prefs.getString(key, null) == signature) return
+        cloudRepository.updateInstalledApps(uid, deviceId, apps)
+            .onSuccess { prefs.edit().putString(key, signature).apply() }
+            .onFailure { Log.w(TAG, "No se pudo publicar la lista de apps", it) }
+    }
+
     private fun startHeartbeat(uid: String) {
         heartbeatJob?.cancel()
         heartbeatJob = serviceScope.launch {
@@ -487,6 +498,9 @@ class BridgeForegroundService : Service() {
                         false
                     }
                 }
+                // Lista de apps del TV para el control remoto: al arrancar y cada ~30 min,
+                // y solo se escribe si cambió.
+                if (beat % 30 == 0) publishInstalledAppsIfChanged(uid, deviceId)
                 beat++
                 delay(CloudTvDevice.HEARTBEAT_INTERVAL_MS)
             }

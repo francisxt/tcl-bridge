@@ -137,6 +137,21 @@ enum class TvAction(
         subtitle = "Vuelve a la pantalla principal",
         samplePhrase = "Ve al inicio",
         isAppLaunch = false
+    ),
+    OPEN_BRIDGE_APP(
+        code = "open_bridge_app",
+        displayName = "TCL Voice Bridge",
+        subtitle = "Trae la app del puente al frente en el TV",
+        samplePhrase = "Abre el puente",
+        isAppLaunch = false
+    ),
+    /** Abre cualquier app instalada; el paquete viaja en `query`. */
+    OPEN_APP(
+        code = "open_app",
+        displayName = "Abrir app",
+        subtitle = "Abre una app instalada en el TV",
+        samplePhrase = "Abre la app",
+        isAppLaunch = false
     );
 
     companion object {

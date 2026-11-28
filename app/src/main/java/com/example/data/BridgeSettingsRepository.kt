@@ -23,12 +23,17 @@ data class BridgeSettings(
     val autoStart: Boolean = true,
     val allowQueryToken: Boolean = true,
     val deviceId: String = "",
-    val preferredRole: String = ""
+    val preferredRole: String = "",
+    /** Paquetes fijados en el control remoto, en orden. null = nunca configurado. */
+    val pinnedApps: List<String>? = null
 ) {
     companion object {
         const val DEFAULT_PORT = 8765
     }
 }
+
+/** Separador de la lista de apps fijadas (los nombres de paquete no llevan comas). */
+private const val PINNED_SEPARATOR = ","
 
 class BridgeSettingsRepository(private val context: Context) {
 
@@ -38,6 +43,7 @@ class BridgeSettingsRepository(private val context: Context) {
     private val allowQueryTokenKey = booleanPreferencesKey("connector_allow_query_token")
     private val deviceIdKey = stringPreferencesKey("bridge_device_id")
     private val preferredRoleKey = stringPreferencesKey("bridge_preferred_role")
+    private val pinnedAppsKey = stringPreferencesKey("remote_pinned_apps")
 
     val settingsFlow: Flow<BridgeSettings> = context.bridgeDataStore.data.map { prefs ->
         BridgeSettings(
@@ -46,7 +52,8 @@ class BridgeSettingsRepository(private val context: Context) {
             autoStart = prefs[autoStartKey] ?: true,
             allowQueryToken = prefs[allowQueryTokenKey] ?: true,
             deviceId = prefs[deviceIdKey].orEmpty(),
-            preferredRole = prefs[preferredRoleKey].orEmpty()
+            preferredRole = prefs[preferredRoleKey].orEmpty(),
+            pinnedApps = prefs[pinnedAppsKey]?.split(PINNED_SEPARATOR)?.filter { it.isNotBlank() }
         )
     }
 
@@ -112,6 +119,12 @@ class BridgeSettingsRepository(private val context: Context) {
     suspend fun updatePreferredRole(role: DeviceRole) {
         context.bridgeDataStore.edit { prefs ->
             prefs[preferredRoleKey] = role.value
+        }
+    }
+
+    suspend fun updatePinnedApps(packages: List<String>) {
+        context.bridgeDataStore.edit { prefs ->
+            prefs[pinnedAppsKey] = packages.distinct().joinToString(PINNED_SEPARATOR)
         }
     }
 
